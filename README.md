@@ -1,0 +1,105 @@
+# Crop Disease Detection System
+
+A research-oriented mobile AI system for detecting crop diseases from leaf images with scientifically grounded treatment recommendations.
+
+## 🌿 Overview
+
+This project positions you as both a **software engineer** and an **agricultural researcher** building scientific infrastructure for Nepal.
+
+### Key Features
+
+- **AI Disease Detection**: CNN-based model trained on PlantVillage dataset
+- **Treatment Recommendations**: Scientifically validated treatments with citations from FAO, USDA, IRRI
+- **Research Dataset Building**: Builds the Nepal Agricultural Disease Dataset (NADD)
+- **Offline Support**: TFLite model for on-device inference
+- **GPS Tagging**: Geolocated disease data for research
+
+## 📁 Project Structure
+
+```
+detection_android_app/
+├── mobile_app/          # Flutter mobile application
+├── backend/             # FastAPI Python backend
+├── ml_training/         # ML training pipeline
+└── research_data/       # NADD dataset exports
+```
+
+## 🚀 Quick Start
+
+### Mobile App (Flutter)
+
+```bash
+cd mobile_app
+flutter pub get
+flutter run
+```
+
+### Backend (Python)
+
+```bash
+cd backend
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+API Documentation: http://localhost:8000/docs
+
+### ML Training
+
+```bash
+cd ml_training
+pip install -r requirements.txt
+# Download PlantVillage dataset first
+python scripts/train_model.py
+```
+
+## 📱 App Screens
+
+| Screen | Description |
+|--------|-------------|
+| Home Dashboard | Quick stats and feature access |
+| Scan Leaf | Camera/gallery image capture |
+| Diagnosis Result | Disease prediction with treatments |
+| Disease History | Past diagnoses timeline |
+| Disease Library | Encyclopedia of diseases |
+| Research Contribution | Validate data for NADD |
+
+## 🔬 Research Output
+
+This system generates:
+
+1. **Nepal Agricultural Disease Dataset (NADD)**
+   - Geotagged crop disease images
+   - Farmer-verified labels
+   - Environmental metadata
+
+2. **Research Paper Topics**
+   - Mobile-based crop disease detection for smallholder farmers
+   - Building agricultural datasets through citizen science
+   - CNN architecture comparison for plant disease detection
+
+## 🛠️ Technology Stack
+
+- **Mobile**: Flutter (Dart)
+- **Backend**: FastAPI (Python)
+- **ML**: TensorFlow, MobileNetV2
+- **Database**: SQLite / PostgreSQL
+- **Model**: TFLite for mobile deployment
+
+## 📚 Scientific Sources
+
+Treatment recommendations cite:
+- FAO Plant Protection Guidelines
+- USDA Extension Services
+- Nepal MoALD Guidelines
+- IRRI Rice Knowledge Bank
+- CIMMYT Maize Disease Guide
+- AVRDC Vegetable Research
+
+## 📄 License
+
+MIT License - Feel free to use for research and educational purposes.
+
+---
+
+Built for agricultural research in Nepal 🇳🇵

@@ -1,0 +1,129 @@
+{
+    "late blight": [
+        {
+            "id": "lb_1",
+            "disease_id": "late_blight",
+            "name": "Copper Fungicide (Bordeaux Mixture)",
+            "type": "chemical",
+            "description": "Apply copper-based fungicide as preventive treatment",
+            "dosage": "1% Bordeaux mixture (1kg CuSO4 + 1kg lime per 100L water)",
+            "application_method": "Foliar spray, ensure complete coverage",
+            "frequency": "Every 7-10 days during wet conditions",
+            "precautions": [
+                "Wear protective equipment",
+                "Avoid spraying during heat"
+            ],
+            "source_citation": "FAO Plant Protection Guidelines"
+        },
+        {
+            "id": "lb_2",
+            "disease_id": "late_blight",
+            "name": "Resistant Varieties",
+            "type": "cultural",
+            "description": "Plant late blight resistant potato/tomato varieties",
+            "application_method": "Use certified disease-free seeds",
+            "precautions": [
+                "Rotate crops",
+                "Remove infected plants"
+            ],
+            "source_citation": "Nepal MoALD - Agricultural Extension"
+        }
+    ],
+    "powdery mildew": [
+        {
+            "id": "pm_1",
+            "disease_id": "powdery_mildew",
+            "name": "Sulfur Fungicide",
+            "type": "chemical",
+            "description": "Apply sulfur-based fungicide for control",
+            "dosage": "2-3g per liter of water",
+            "application_method": "Foliar spray in early morning or evening",
+            "frequency": "Every 7-14 days",
+            "precautions": [
+                "Do not apply when temperature exceeds 30°C"
+            ],
+            "source_citation": "USDA Extension Services"
+        },
+        {
+            "id": "pm_2",
+            "disease_id": "powdery_mildew",
+            "name": "Neem Oil Solution",
+            "type": "organic",
+            "description": "Organic alternative using neem oil",
+            "dosage": "5ml neem oil per liter + few drops soap",
+            "application_method": "Spray on affected leaves",
+            "frequency": "Weekly application",
+            "source_citation": "Organic Farming Guidelines"
+        }
+    ],
+    "bacterial wilt": [
+        {
+            "id": "bw_1",
+            "disease_id": "bacterial_wilt",
+            "name": "Crop Rotation",
+            "type": "cultural",
+            "description": "Rotate with non-solanaceous crops for 3-4 years",
+            "application_method": "Plant cereals, legumes, or grasses",
+            "source_citation": "Nepal MoALD Guidelines"
+        },
+        {
+            "id": "bw_2",
+            "disease_id": "bacterial_wilt",
+            "name": "Resistant Varieties",
+            "type": "cultural",
+            "description": "Use grafted plants with resistant rootstocks",
+            "source_citation": "AVRDC Research Publications"
+        }
+    ],
+    "rice blast": [
+        {
+            "id": "rb_1",
+            "disease_id": "rice_blast",
+            "name": "Tricyclazole Fungicide",
+            "type": "chemical",
+            "description": "Systemic fungicide for rice blast control",
+            "dosage": "0.6g per liter of water",
+            "application_method": "Foliar spray at disease onset",
+            "frequency": "Two applications, 7-10 days apart",
+            "precautions": [
+                "Follow pre-harvest interval"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        }
+    ],
+    "maize rust": [
+        {
+            "id": "mr_1",
+            "disease_id": "maize_rust",
+            "name": "Triazole Fungicide",
+            "type": "chemical",
+            "description": "Apply propiconazole or tebuconazole",
+            "dosage": "1ml per liter of water",
+            "application_method": "Foliar spray when symptoms appear",
+            "source_citation": "CIMMYT Maize Disease Guide"
+        }
+    ],
+    "early blight": [
+        {
+            "id": "eb_1",
+            "disease_id": "early_blight",
+            "name": "Mancozeb Fungicide",
+            "type": "chemical",
+            "description": "Contact fungicide for early blight control",
+            "dosage": "2.5g per liter of water",
+            "application_method": "Foliar spray at 10-day intervals",
+            "source_citation": "FAO Integrated Pest Management"
+        }
+    ],
+    "leaf mold": [
+        {
+            "id": "lm_1",
+            "disease_id": "leaf_mold",
+            "name": "Improve Ventilation",
+            "type": "cultural",
+            "description": "Increase air circulation in greenhouse",
+            "application_method": "Prune lower leaves, space plants properly",
+            "source_citation": "Cornell University Extension"
+        }
+    ]
+}

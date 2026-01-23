@@ -1,0 +1,364 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Service for weather data and disease risk prediction
+class WeatherService {
+  static final WeatherService _instance = WeatherService._internal();
+  factory WeatherService() => _instance;
+  WeatherService._internal();
+
+  // Open-Meteo API (Free, no API key needed)
+  static const String _baseUrl = 'https://api.open-meteo.com/v1/forecast';
+
+  WeatherData? _cachedWeather;
+  DateTime? _lastFetch;
+  static const Duration _cacheValidity = Duration(hours: 1);
+
+  /// Get current weather for location
+  Future<WeatherData?> getCurrentWeather({double? lat, double? lon}) async {
+    // Return cached data if still valid
+    if (_cachedWeather != null && _lastFetch != null) {
+      if (DateTime.now().difference(_lastFetch!) < _cacheValidity) {
+        return _cachedWeather;
+      }
+    }
+
+    try {
+      // Get location if not provided
+      if (lat == null || lon == null) {
+        final position = await _getCurrentPosition();
+        if (position != null) {
+          lat = position.latitude;
+          lon = position.longitude;
+        } else {
+          // Default to Kathmandu, Nepal when GPS unavailable
+          lat = 27.7172;
+          lon = 85.3240;
+        }
+      }
+
+      final url = Uri.parse('$_baseUrl?latitude=$lat&longitude=$lon'
+          '&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m'
+          '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max'
+          '&timezone=auto&forecast_days=7');
+
+      final response = await http.get(url).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        _cachedWeather = WeatherData.fromJson(data);
+        _lastFetch = DateTime.now();
+
+        // Cache to local storage
+        await _cacheWeatherData(_cachedWeather!);
+
+        return _cachedWeather;
+      }
+    } catch (e) {
+      // Try to load from cache
+      return await _loadCachedWeather();
+    }
+
+    return null;
+  }
+
+  /// Calculate disease risk based on weather conditions
+  DiseaseRiskAssessment calculateDiseaseRisk(
+      WeatherData weather, String cropType) {
+    double riskScore = 0;
+    List<String> riskFactors = [];
+    List<String> recommendations = [];
+
+    // Humidity risk (high humidity promotes fungal diseases)
+    if (weather.humidity >= 80) {
+      riskScore += 0.3;
+      riskFactors
+          .add('High humidity (${weather.humidity}%) promotes fungal growth');
+      recommendations.add('Improve air circulation around plants');
+    } else if (weather.humidity >= 60) {
+      riskScore += 0.15;
+    }
+
+    // Temperature risk for specific diseases
+    if (weather.temperature >= 15 && weather.temperature <= 25) {
+      // Optimal for Late Blight
+      if (weather.humidity >= 75) {
+        riskScore += 0.25;
+        riskFactors.add('Temperature and humidity favor Late Blight');
+        recommendations.add('Apply preventive copper fungicide');
+      }
+    }
+
+    if (weather.temperature >= 20 && weather.temperature <= 30) {
+      // Optimal for Powdery Mildew when dry
+      if (weather.humidity < 60) {
+        riskScore += 0.15;
+        riskFactors.add('Conditions favor Powdery Mildew');
+      }
+    }
+
+    // Precipitation risk
+    if (weather.precipitation > 5) {
+      riskScore += 0.2;
+      riskFactors.add('Recent rainfall increases disease spread');
+      recommendations.add('Inspect plants for water-splashed infections');
+    }
+
+    // Check forecast for prolonged wetness
+    if (weather.dailyPrecipitationProbability.isNotEmpty) {
+      final avgPrecipProb = weather.dailyPrecipitationProbability
+              .take(3)
+              .reduce((a, b) => a + b) /
+          3;
+      if (avgPrecipProb > 60) {
+        riskScore += 0.1;
+        riskFactors.add('High chance of rain in coming days');
+        recommendations.add('Consider preventive treatment before rain');
+      }
+    }
+
+    // Clamp risk score
+    riskScore = riskScore.clamp(0.0, 1.0);
+
+    // Determine risk level
+    RiskLevel riskLevel;
+    if (riskScore >= 0.7) {
+      riskLevel = RiskLevel.high;
+    } else if (riskScore >= 0.4) {
+      riskLevel = RiskLevel.medium;
+    } else {
+      riskLevel = RiskLevel.low;
+    }
+
+    // Add crop-specific recommendations
+    _addCropSpecificRecommendations(cropType, weather, recommendations);
+
+    return DiseaseRiskAssessment(
+      riskScore: riskScore,
+      riskLevel: riskLevel,
+      riskFactors: riskFactors,
+      recommendations: recommendations,
+      weather: weather,
+    );
+  }
+
+  void _addCropSpecificRecommendations(
+      String crop, WeatherData weather, List<String> recommendations) {
+    switch (crop.toLowerCase()) {
+      case 'rice':
+        if (weather.humidity > 85) {
+          recommendations
+              .add('Monitor for Rice Blast - conditions are favorable');
+        }
+        break;
+      case 'potato':
+      case 'tomato':
+        if (weather.temperature < 20 && weather.humidity > 75) {
+          recommendations
+              .add('High Late Blight risk - spray fungicide preventively');
+        }
+        break;
+      case 'maize':
+        if (weather.humidity > 70 && weather.temperature > 20) {
+          recommendations.add('Watch for rust and leaf blight');
+        }
+        break;
+    }
+  }
+
+  Future<Position?> _getCurrentPosition() async {
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) return null;
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) return null;
+      }
+
+      return await Geolocator.getCurrentPosition();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<void> _cacheWeatherData(WeatherData data) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('cached_weather', json.encode(data.toJson()));
+    await prefs.setString(
+        'weather_cache_time', DateTime.now().toIso8601String());
+  }
+
+  Future<WeatherData?> _loadCachedWeather() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cached = prefs.getString('cached_weather');
+      if (cached != null) {
+        return WeatherData.fromJson(json.decode(cached));
+      }
+    } catch (e) {
+      // Ignore cache errors
+    }
+    return null;
+  }
+}
+
+/// Weather data model
+class WeatherData {
+  final double temperature;
+  final int humidity;
+  final double precipitation;
+  final int weatherCode;
+  final double windSpeed;
+  final List<double> dailyMaxTemp;
+  final List<double> dailyMinTemp;
+  final List<double> dailyPrecipitation;
+  final List<int> dailyPrecipitationProbability;
+  final DateTime timestamp;
+
+  WeatherData({
+    required this.temperature,
+    required this.humidity,
+    required this.precipitation,
+    required this.weatherCode,
+    required this.windSpeed,
+    required this.dailyMaxTemp,
+    required this.dailyMinTemp,
+    required this.dailyPrecipitation,
+    required this.dailyPrecipitationProbability,
+    DateTime? timestamp,
+  }) : timestamp = timestamp ?? DateTime.now();
+
+  factory WeatherData.fromJson(Map<String, dynamic> json) {
+    final current = json['current'] ?? {};
+    final daily = json['daily'] ?? {};
+
+    return WeatherData(
+      temperature: (current['temperature_2m'] ?? 20).toDouble(),
+      humidity: (current['relative_humidity_2m'] ?? 50).toInt(),
+      precipitation: (current['precipitation'] ?? 0).toDouble(),
+      weatherCode: (current['weather_code'] ?? 0).toInt(),
+      windSpeed: (current['wind_speed_10m'] ?? 0).toDouble(),
+      dailyMaxTemp: List<double>.from(
+        (daily['temperature_2m_max'] ?? []).map((e) => (e ?? 0).toDouble()),
+      ),
+      dailyMinTemp: List<double>.from(
+        (daily['temperature_2m_min'] ?? []).map((e) => (e ?? 0).toDouble()),
+      ),
+      dailyPrecipitation: List<double>.from(
+        (daily['precipitation_sum'] ?? []).map((e) => (e ?? 0).toDouble()),
+      ),
+      dailyPrecipitationProbability: List<int>.from(
+        (daily['precipitation_probability_max'] ?? [])
+            .map((e) => (e ?? 0).toInt()),
+      ),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'current': {
+        'temperature_2m': temperature,
+        'relative_humidity_2m': humidity,
+        'precipitation': precipitation,
+        'weather_code': weatherCode,
+        'wind_speed_10m': windSpeed,
+      },
+      'daily': {
+        'temperature_2m_max': dailyMaxTemp,
+        'temperature_2m_min': dailyMinTemp,
+        'precipitation_sum': dailyPrecipitation,
+        'precipitation_probability_max': dailyPrecipitationProbability,
+      },
+    };
+  }
+
+  String get weatherDescription {
+    // WMO Weather interpretation codes
+    switch (weatherCode) {
+      case 0:
+        return 'Clear sky';
+      case 1:
+      case 2:
+      case 3:
+        return 'Partly cloudy';
+      case 45:
+      case 48:
+        return 'Foggy';
+      case 51:
+      case 53:
+      case 55:
+        return 'Drizzle';
+      case 61:
+      case 63:
+      case 65:
+        return 'Rain';
+      case 71:
+      case 73:
+      case 75:
+        return 'Snow';
+      case 80:
+      case 81:
+      case 82:
+        return 'Rain showers';
+      case 95:
+        return 'Thunderstorm';
+      default:
+        return 'Unknown';
+    }
+  }
+
+  String get weatherIcon {
+    switch (weatherCode) {
+      case 0:
+        return '☀️';
+      case 1:
+      case 2:
+      case 3:
+        return '⛅';
+      case 45:
+      case 48:
+        return '🌫️';
+      case 51:
+      case 53:
+      case 55:
+        return '🌧️';
+      case 61:
+      case 63:
+      case 65:
+        return '🌧️';
+      case 80:
+      case 81:
+      case 82:
+        return '🌦️';
+      case 95:
+        return '⛈️';
+      default:
+        return '☁️';
+    }
+  }
+}
+
+/// Disease risk assessment result
+class DiseaseRiskAssessment {
+  final double riskScore;
+  final RiskLevel riskLevel;
+  final List<String> riskFactors;
+  final List<String> recommendations;
+  final WeatherData weather;
+
+  DiseaseRiskAssessment({
+    required this.riskScore,
+    required this.riskLevel,
+    required this.riskFactors,
+    required this.recommendations,
+    required this.weather,
+  });
+
+  String get riskPercentage => '${(riskScore * 100).toInt()}%';
+}
+
+enum RiskLevel { low, medium, high }

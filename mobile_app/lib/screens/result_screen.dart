@@ -1,0 +1,559 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import '../config/theme.dart';
+import '../models/models.dart';
+import '../providers/app_state.dart';
+import '../widgets/widgets.dart';
+import '../services/voice_service.dart';
+
+class ResultScreen extends StatefulWidget {
+  final DiagnosisResult diagnosis;
+
+  const ResultScreen({super.key, required this.diagnosis});
+
+  @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> {
+  bool _isContributing = false;
+  String? _confirmedLabel;
+  final VoiceService _voiceService = VoiceService();
+  bool _isSpeaking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Load treatments for the diagnosed disease
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context
+          .read<AppState>()
+          .loadTreatments(widget.diagnosis.predictedDisease);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Diagnosis Result'),
+        backgroundColor: AppTheme.primaryGreen,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: Icon(_isSpeaking ? Icons.stop : Icons.volume_up),
+            onPressed: _toggleSpeech,
+            tooltip: _isSpeaking ? 'Stop' : 'Speak in Nepali',
+          ),
+          IconButton(
+            icon: const Icon(Icons.share),
+            onPressed: _shareResult,
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildImageSection(),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildDiagnosisCard(),
+                  const SizedBox(height: 24),
+                  _buildTreatmentSection(),
+                  const SizedBox(height: 24),
+                  _buildContributeSection(),
+                  const SizedBox(height: 32),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImageSection() {
+    return Container(
+      height: 250,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.grey[200],
+      ),
+      child: widget.diagnosis.imagePath.isNotEmpty
+          ? Image.file(
+              File(widget.diagnosis.imagePath),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _buildPlaceholder(),
+            )
+          : _buildPlaceholder(),
+    ).animate().fadeIn();
+  }
+
+  Widget _buildPlaceholder() {
+    return Container(
+      color: AppTheme.primaryGreen.withValues(alpha: 0.1),
+      child: const Center(
+        child: Icon(Icons.eco, size: 80, color: AppTheme.primaryGreen),
+      ),
+    );
+  }
+
+  Widget _buildDiagnosisCard() {
+    final isHealthy =
+        widget.diagnosis.predictedDisease.toLowerCase() == 'healthy';
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isHealthy
+            ? AppTheme.successGreen.withValues(alpha: 0.1)
+            : AppTheme.warningRed.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isHealthy ? AppTheme.successGreen : AppTheme.warningRed,
+          width: 2,
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(
+                isHealthy ? Icons.check_circle : Icons.warning,
+                color: isHealthy ? AppTheme.successGreen : AppTheme.warningRed,
+                size: 40,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isHealthy ? 'Healthy Plant' : 'Disease Detected',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: isHealthy
+                                ? AppTheme.successGreen
+                                : AppTheme.warningRed,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.diagnosis.predictedDisease,
+                      style:
+                          Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                    ),
+                  ],
+                ),
+              ),
+              ConfidenceIndicator(
+                confidence: widget.diagnosis.confidence,
+                size: 70,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildInfoChip(Icons.eco, 'Crop', widget.diagnosis.cropType),
+              _buildInfoChip(
+                Icons.access_time,
+                'Time',
+                _formatTime(widget.diagnosis.timestamp),
+              ),
+              if (widget.diagnosis.latitude != null)
+                _buildInfoChip(Icons.location_on, 'GPS', '✓ Captured'),
+            ],
+          ),
+        ],
+      ),
+    ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.2);
+  }
+
+  Widget _buildInfoChip(IconData icon, String label, String value) {
+    return Column(
+      children: [
+        Icon(icon, color: Colors.grey[600], size: 20),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTreatmentSection() {
+    return Consumer<AppState>(
+      builder: (context, state, _) {
+        if (widget.diagnosis.predictedDisease.toLowerCase() == 'healthy') {
+          return _buildHealthyMessage();
+        }
+
+        if (state.currentTreatments.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.medical_services,
+                    color: AppTheme.primaryGreen),
+                const SizedBox(width: 8),
+                Text(
+                  'Treatment Recommendations',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            ...state.currentTreatments.asMap().entries.map(
+                  (entry) => _buildTreatmentCard(entry.value, entry.key),
+                ),
+          ],
+        ).animate().fadeIn(delay: 400.ms);
+      },
+    );
+  }
+
+  Widget _buildHealthyMessage() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.successGreen.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.thumb_up, color: AppTheme.successGreen, size: 48),
+          const SizedBox(height: 16),
+          Text(
+            'Your plant looks healthy!',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: AppTheme.successGreen,
+                ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Continue with regular care and monitoring.',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    ).animate().fadeIn(delay: 400.ms).scale();
+  }
+
+  Widget _buildTreatmentCard(Treatment treatment, int index) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ExpansionTile(
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: _getTreatmentColor(treatment.type).withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Center(
+            child: Text(
+              treatment.typeIcon,
+              style: const TextStyle(fontSize: 20),
+            ),
+          ),
+        ),
+        title: Text(
+          treatment.name,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        subtitle: Text(
+          treatment.type.toUpperCase(),
+          style: TextStyle(
+            color: _getTreatmentColor(treatment.type),
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (treatment.description.isNotEmpty) ...[
+                  Text(treatment.description),
+                  const SizedBox(height: 12),
+                ],
+                if (treatment.dosage.isNotEmpty)
+                  _buildDetailRow('Dosage', treatment.dosage),
+                if (treatment.applicationMethod.isNotEmpty)
+                  _buildDetailRow('Application', treatment.applicationMethod),
+                if (treatment.frequency.isNotEmpty)
+                  _buildDetailRow('Frequency', treatment.frequency),
+                if (treatment.precautions.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '⚠️ Precautions:',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  ...treatment.precautions.map((p) => Text('• $p')),
+                ],
+                if (treatment.sourceCitation.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.verified,
+                            size: 16, color: Colors.blue),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Source: ${treatment.sourceCitation}',
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    )
+        .animate(delay: Duration(milliseconds: 100 * index))
+        .fadeIn()
+        .slideX(begin: 0.1);
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(
+              '$label:',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
+  Color _getTreatmentColor(String type) {
+    switch (type.toLowerCase()) {
+      case 'organic':
+        return Colors.green;
+      case 'chemical':
+        return Colors.orange;
+      case 'cultural':
+        return Colors.blue;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  Widget _buildContributeSection() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.teal.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.teal.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.science, color: Colors.teal),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Help Build NADD Dataset',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Colors.teal,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Is this diagnosis correct? Your feedback helps improve our AI and contributes to agricultural research in Nepal.',
+          ),
+          const SizedBox(height: 16),
+          if (!_isContributing) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _confirmDiagnosis(true),
+                    icon: const Icon(Icons.check),
+                    label: const Text('Correct'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.successGreen,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => setState(() => _isContributing = true),
+                    icon: const Icon(Icons.edit),
+                    label: const Text('Correct It'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.accentOrange,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            _buildLabelCorrection(),
+          ],
+        ],
+      ),
+    ).animate().fadeIn(delay: 600.ms).slideY(begin: 0.2);
+  }
+
+  Widget _buildLabelCorrection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('What is the correct disease?'),
+        const SizedBox(height: 8),
+        TextField(
+          decoration: const InputDecoration(
+            hintText: 'Enter correct disease name',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) => _confirmedLabel = value,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => setState(() => _isContributing = false),
+                child: const Text('Cancel'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: () => _confirmDiagnosis(false),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.teal,
+                ),
+                child: const Text('Submit'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDiagnosis(bool isCorrect) async {
+    final label = isCorrect
+        ? widget.diagnosis.predictedDisease
+        : _confirmedLabel ?? widget.diagnosis.predictedDisease;
+
+    await context.read<AppState>().confirmDiagnosisLabel(
+          widget.diagnosis.id,
+          label,
+        );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Thank you for contributing to research!'),
+          backgroundColor: Colors.teal,
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      setState(() => _isContributing = false);
+    }
+  }
+
+  Future<void> _toggleSpeech() async {
+    if (_isSpeaking) {
+      await _voiceService.stop();
+      setState(() => _isSpeaking = false);
+    } else {
+      setState(() => _isSpeaking = true);
+
+      // Get treatment names for speech
+      final state = context.read<AppState>();
+      final treatmentNames =
+          state.currentTreatments.take(2).map((t) => t.name).toList();
+
+      await _voiceService.speakDiagnosisResult(
+        disease: widget.diagnosis.predictedDisease,
+        confidence: widget.diagnosis.confidence,
+        crop: widget.diagnosis.cropType,
+        treatments: treatmentNames,
+      );
+
+      if (mounted) {
+        setState(() => _isSpeaking = false);
+      }
+    }
+  }
+
+  void _shareResult() {
+    // TODO: Implement sharing functionality
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Sharing coming soon!')),
+    );
+  }
+
+  String _formatTime(DateTime time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  }
+}
