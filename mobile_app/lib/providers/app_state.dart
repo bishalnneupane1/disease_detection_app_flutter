@@ -16,6 +16,7 @@ class AppState extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   String _selectedCrop = 'Tomato';
+  bool _autoDetectCrop = false;
   Map<String, int> _statistics = {};
 
   // Getters
@@ -26,6 +27,7 @@ class AppState extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
   String get selectedCrop => _selectedCrop;
+  bool get autoDetectCrop => _autoDetectCrop;
   Map<String, int> get statistics => _statistics;
 
   // Initialize
@@ -75,6 +77,12 @@ class AppState extends ChangeNotifier {
   // Set selected crop
   void setSelectedCrop(String crop) {
     _selectedCrop = crop;
+    notifyListeners();
+  }
+
+  // Set auto-detect crop mode
+  void setAutoDetectCrop(bool autoDetect) {
+    _autoDetectCrop = autoDetect;
     notifyListeners();
   }
 

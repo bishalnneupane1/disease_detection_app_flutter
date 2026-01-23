@@ -20,6 +20,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
   final ImagePicker _picker = ImagePicker();
   File? _selectedImage;
   String _selectedCrop = 'Tomato';
+  bool _autoDetectCrop = false;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +53,11 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
               ),
               if (state.isLoading)
-                const LoadingOverlay(message: 'Analyzing leaf...'),
+                LoadingOverlay(
+                  message: _autoDetectCrop
+                      ? 'Identifying crop & analyzing disease...'
+                      : 'Analyzing leaf...',
+                ),
             ],
           );
         },
@@ -98,29 +103,77 @@ class _CaptureScreenState extends State<CaptureScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Select Crop Type',
-          style: Theme.of(context).textTheme.titleMedium,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Select Crop Type',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Row(
+              children: [
+                Text(
+                  'Auto-detect',
+                  style: TextStyle(
+                    color: _autoDetectCrop
+                        ? AppTheme.primaryGreen
+                        : Colors.grey[600],
+                    fontWeight:
+                        _autoDetectCrop ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+                Switch(
+                  value: _autoDetectCrop,
+                  onChanged: (value) => setState(() => _autoDetectCrop = value),
+                  activeColor: AppTheme.primaryGreen,
+                ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: AppConfig.supportedCrops.map((crop) {
-            final isSelected = crop == _selectedCrop;
-            return FilterChip(
-              label: Text(crop),
-              selected: isSelected,
-              onSelected: (_) => setState(() => _selectedCrop = crop),
-              selectedColor: AppTheme.primaryGreen.withValues(alpha: 0.2),
-              checkmarkColor: AppTheme.primaryGreen,
-              labelStyle: TextStyle(
-                color: isSelected ? AppTheme.primaryGreen : Colors.grey[700],
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
-            );
-          }).toList(),
-        ),
+        if (_autoDetectCrop)
+          Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(top: 8),
+            decoration: BoxDecoration(
+              color: Colors.blue.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_awesome, color: Colors.blue, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'AI will automatically identify the crop/fruit type from the image',
+                    style: TextStyle(color: Colors.blue[700], fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ).animate().fadeIn().scale(begin: const Offset(0.95, 0.95))
+        else ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: AppConfig.supportedCrops.map((crop) {
+              final isSelected = crop == _selectedCrop;
+              return FilterChip(
+                label: Text(crop),
+                selected: isSelected,
+                onSelected: (_) => setState(() => _selectedCrop = crop),
+                selectedColor: AppTheme.primaryGreen.withValues(alpha: 0.2),
+                checkmarkColor: AppTheme.primaryGreen,
+                labelStyle: TextStyle(
+                  color: isSelected ? AppTheme.primaryGreen : Colors.grey[700],
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                ),
+              );
+            }).toList(),
+          ),
+        ],
       ],
     ).animate().fadeIn(delay: 100.ms);
   }
@@ -278,7 +331,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
     if (_selectedImage == null) return;
 
     final state = context.read<AppState>();
-    state.setSelectedCrop(_selectedCrop);
+
+    // Set crop - if auto-detect is on, we'll let the AI identify it
+    state.setSelectedCrop(_autoDetectCrop ? 'Auto' : _selectedCrop);
+    state.setAutoDetectCrop(_autoDetectCrop);
 
     final result = await state.diagnoseImage(_selectedImage!);
 

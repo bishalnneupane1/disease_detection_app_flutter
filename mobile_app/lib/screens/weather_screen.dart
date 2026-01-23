@@ -180,9 +180,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
                           color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text(
-                          '📍 Kathmandu',
-                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        child: Text(
+                          '📍 ${_weatherService.currentLocationName}',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 12),
                         ),
                       ),
                     ],

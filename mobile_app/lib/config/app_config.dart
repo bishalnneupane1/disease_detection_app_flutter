@@ -20,9 +20,11 @@ class AppConfig {
     'Potato',
     'Apple',
     'Grape',
-    'Corn',
+    'Wheat',
+    'Cucumber',
     'Pepper',
-    'Strawberry',
+    'Citrus',
+    'Banana',
   ];
 
   // Dataset Collection Settings

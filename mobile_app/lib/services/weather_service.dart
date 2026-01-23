@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:geocoding/geocoding.dart';
 
 /// Service for weather data and disease risk prediction
 class WeatherService {
@@ -14,7 +15,15 @@ class WeatherService {
 
   WeatherData? _cachedWeather;
   DateTime? _lastFetch;
+  String _currentLocationName = 'Getting location...';
+  double? _currentLat;
+  double? _currentLon;
   static const Duration _cacheValidity = Duration(hours: 1);
+
+  /// Get current location name
+  String get currentLocationName => _currentLocationName;
+  double? get currentLatitude => _currentLat;
+  double? get currentLongitude => _currentLon;
 
   /// Get current weather for location
   Future<WeatherData?> getCurrentWeather({double? lat, double? lon}) async {
@@ -26,17 +35,28 @@ class WeatherService {
     }
 
     try {
+      bool usingGps = false;
       // Get location if not provided
       if (lat == null || lon == null) {
         final position = await _getCurrentPosition();
         if (position != null) {
           lat = position.latitude;
           lon = position.longitude;
+          usingGps = true;
         } else {
           // Default to Kathmandu, Nepal when GPS unavailable
           lat = 27.7172;
           lon = 85.3240;
+          _currentLocationName = 'Kathmandu (GPS unavailable)';
         }
+      }
+
+      _currentLat = lat;
+      _currentLon = lon;
+
+      // Get location name using reverse geocoding
+      if (usingGps) {
+        await _updateLocationName(lat, lon);
       }
 
       final url = Uri.parse('$_baseUrl?latitude=$lat&longitude=$lon'
@@ -62,6 +82,28 @@ class WeatherService {
     }
 
     return null;
+  }
+
+  /// Update location name using reverse geocoding
+  Future<void> _updateLocationName(double lat, double lon) async {
+    try {
+      List<Placemark> placemarks = await placemarkFromCoordinates(lat, lon);
+      if (placemarks.isNotEmpty) {
+        final place = placemarks.first;
+        final parts = <String>[];
+        if (place.locality?.isNotEmpty == true) parts.add(place.locality!);
+        if (place.administrativeArea?.isNotEmpty == true)
+          parts.add(place.administrativeArea!);
+        if (parts.isEmpty && place.country?.isNotEmpty == true)
+          parts.add(place.country!);
+        _currentLocationName =
+            parts.isNotEmpty ? parts.join(', ') : 'Current Location';
+      } else {
+        _currentLocationName = 'Current Location';
+      }
+    } catch (e) {
+      _currentLocationName = 'Current Location';
+    }
   }
 
   /// Calculate disease risk based on weather conditions
