@@ -464,7 +464,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 100,
+            height: 115,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: _weatherData!.dailyMaxTemp.length.clamp(0, 7),
@@ -472,28 +472,30 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 return Container(
                   width: 70,
                   margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.all(8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   decoration: BoxDecoration(
                     color: Colors.blue.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         days[index],
-                        style: const TextStyle(fontSize: 11),
+                        style: const TextStyle(fontSize: 10),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         '${_weatherData!.dailyPrecipitationProbability.length > index ? _weatherData!.dailyPrecipitationProbability[index] : 0}%',
-                        style:
-                            const TextStyle(fontSize: 10, color: Colors.blue),
+                        style: const TextStyle(fontSize: 9, color: Colors.blue),
                       ),
-                      const Text('🌧️', style: TextStyle(fontSize: 16)),
+                      const Text('🌧️', style: TextStyle(fontSize: 14)),
                       Text(
                         '${_weatherData!.dailyMaxTemp[index].toStringAsFixed(0)}°',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ],
                   ),
