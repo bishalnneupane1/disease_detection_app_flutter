@@ -85,7 +85,8 @@ class WeatherService {
           '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max'
           '&timezone=auto&forecast_days=7');
 
-      final response = await _client.get(url).timeout(const Duration(seconds: 10));
+      final response =
+          await _client.get(url).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -169,8 +170,7 @@ class WeatherService {
     // Check forecast for prolonged wetness
     if (weather.dailyPrecipitationProbability.isNotEmpty) {
       final nextDays = weather.dailyPrecipitationProbability.take(3).toList();
-      final avgPrecipProb =
-          nextDays.reduce((a, b) => a + b) / nextDays.length;
+      final avgPrecipProb = nextDays.reduce((a, b) => a + b) / nextDays.length;
       if (avgPrecipProb > 60) {
         riskScore += 0.1;
         riskFactors.add('High chance of rain in coming days');
