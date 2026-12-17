@@ -1,14 +1,29 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geocoding/geocoding.dart';
+import 'location_service.dart';
 
 /// Service for weather data and disease risk prediction
 class WeatherService {
   static final WeatherService _instance = WeatherService._internal();
   factory WeatherService() => _instance;
-  WeatherService._internal();
+  WeatherService._internal()
+      : _client = http.Client(),
+        _getCoordinates = LocationService().getCoordinates,
+        _getPlaceName = _lookUpPlaceName;
+
+  WeatherService.custom({
+    required http.Client client,
+    required Future<Map<String, double>?> Function() getCoordinates,
+    required Future<String> Function(double lat, double lon) getPlaceName,
+  })  : _client = client,
+        _getCoordinates = getCoordinates,
+        _getPlaceName = getPlaceName;
+
+  final http.Client _client;
+  final Future<Map<String, double>?> Function() _getCoordinates;
+  final Future<String> Function(double lat, double lon) _getPlaceName;
 
   // Open-Meteo API (Free, no API key needed)
   static const String _baseUrl = 'https://api.open-meteo.com/v1/forecast';
@@ -26,9 +41,15 @@ class WeatherService {
   double? get currentLongitude => _currentLon;
 
   /// Get current weather for location
-  Future<WeatherData?> getCurrentWeather({double? lat, double? lon}) async {
+  ///
+  /// Reuses weather from the last hour unless [forceRefresh] is set.
+  Future<WeatherData?> getCurrentWeather({
+    double? lat,
+    double? lon,
+    bool forceRefresh = false,
+  }) async {
     // Return cached data if still valid
-    if (_cachedWeather != null && _lastFetch != null) {
+    if (!forceRefresh && _cachedWeather != null && _lastFetch != null) {
       if (DateTime.now().difference(_lastFetch!) < _cacheValidity) {
         return _cachedWeather;
       }
@@ -38,10 +59,10 @@ class WeatherService {
       bool usingGps = false;
       // Get location if not provided
       if (lat == null || lon == null) {
-        final position = await _getCurrentPosition();
+        final position = await _getCoordinates();
         if (position != null) {
-          lat = position.latitude;
-          lon = position.longitude;
+          lat = position['latitude']!;
+          lon = position['longitude']!;
           usingGps = true;
         } else {
           // Default to Kathmandu, Nepal when GPS unavailable
@@ -56,7 +77,7 @@ class WeatherService {
 
       // Get location name using reverse geocoding
       if (usingGps) {
-        await _updateLocationName(lat, lon);
+        _currentLocationName = await _getPlaceName(lat, lon);
       }
 
       final url = Uri.parse('$_baseUrl?latitude=$lat&longitude=$lon'
@@ -64,7 +85,7 @@ class WeatherService {
           '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max'
           '&timezone=auto&forecast_days=7');
 
-      final response = await http.get(url).timeout(const Duration(seconds: 10));
+      final response = await _client.get(url).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -84,25 +105,22 @@ class WeatherService {
     return null;
   }
 
-  /// Update location name using reverse geocoding
-  Future<void> _updateLocationName(double lat, double lon) async {
+  /// Place name from reverse geocoding
+  static Future<String> _lookUpPlaceName(double lat, double lon) async {
+    const unknown = 'Current Location';
     try {
-      List<Placemark> placemarks = await placemarkFromCoordinates(lat, lon);
-      if (placemarks.isNotEmpty) {
-        final place = placemarks.first;
-        final parts = <String>[];
-        if (place.locality?.isNotEmpty == true) parts.add(place.locality!);
+      final placemarks = await placemarkFromCoordinates(lat, lon);
+      if (placemarks.isEmpty) return unknown;
+      final place = placemarks.first;
+      final parts = [
+        if (place.locality?.isNotEmpty == true) place.locality!,
         if (place.administrativeArea?.isNotEmpty == true)
-          parts.add(place.administrativeArea!);
-        if (parts.isEmpty && place.country?.isNotEmpty == true)
-          parts.add(place.country!);
-        _currentLocationName =
-            parts.isNotEmpty ? parts.join(', ') : 'Current Location';
-      } else {
-        _currentLocationName = 'Current Location';
-      }
+          place.administrativeArea!,
+      ];
+      if (parts.isNotEmpty) return parts.join(', ');
+      return place.country?.isNotEmpty == true ? place.country! : unknown;
     } catch (e) {
-      _currentLocationName = 'Current Location';
+      return unknown;
     }
   }
 
@@ -150,10 +168,9 @@ class WeatherService {
 
     // Check forecast for prolonged wetness
     if (weather.dailyPrecipitationProbability.isNotEmpty) {
-      final avgPrecipProb = weather.dailyPrecipitationProbability
-              .take(3)
-              .reduce((a, b) => a + b) /
-          3;
+      final nextDays = weather.dailyPrecipitationProbability.take(3).toList();
+      final avgPrecipProb =
+          nextDays.reduce((a, b) => a + b) / nextDays.length;
       if (avgPrecipProb > 60) {
         riskScore += 0.1;
         riskFactors.add('High chance of rain in coming days');
@@ -210,26 +227,12 @@ class WeatherService {
     }
   }
 
-  Future<Position?> _getCurrentPosition() async {
-    try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) return null;
-
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) return null;
-      }
-
-      return await Geolocator.getCurrentPosition();
-    } catch (e) {
-      return null;
-    }
-  }
-
   Future<void> _cacheWeatherData(WeatherData data) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('cached_weather', json.encode(data.toJson()));
+    await prefs.setString(
+      'cached_weather',
+      json.encode({...data.toJson(), 'location_name': _currentLocationName}),
+    );
     await prefs.setString(
         'weather_cache_time', DateTime.now().toIso8601String());
   }
@@ -239,7 +242,9 @@ class WeatherService {
       final prefs = await SharedPreferences.getInstance();
       final cached = prefs.getString('cached_weather');
       if (cached != null) {
-        return WeatherData.fromJson(json.decode(cached));
+        final saved = json.decode(cached) as Map<String, dynamic>;
+        _currentLocationName = saved['location_name'] ?? _currentLocationName;
+        return WeatherData.fromJson(saved, isSaved: true);
       }
     } catch (e) {
       // Ignore cache errors
@@ -261,6 +266,9 @@ class WeatherData {
   final List<int> dailyPrecipitationProbability;
   final DateTime timestamp;
 
+  /// True when this came from storage because the forecast was unreachable.
+  final bool isSaved;
+
   WeatherData({
     required this.temperature,
     required this.humidity,
@@ -272,9 +280,11 @@ class WeatherData {
     required this.dailyPrecipitation,
     required this.dailyPrecipitationProbability,
     DateTime? timestamp,
+    this.isSaved = false,
   }) : timestamp = timestamp ?? DateTime.now();
 
-  factory WeatherData.fromJson(Map<String, dynamic> json) {
+  factory WeatherData.fromJson(Map<String, dynamic> json,
+      {bool isSaved = false}) {
     final current = json['current'] ?? {};
     final daily = json['daily'] ?? {};
 
@@ -297,11 +307,14 @@ class WeatherData {
         (daily['precipitation_probability_max'] ?? [])
             .map((e) => (e ?? 0).toInt()),
       ),
+      timestamp: DateTime.tryParse(json['saved_at'] ?? ''),
+      isSaved: isSaved,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      'saved_at': timestamp.toIso8601String(),
       'current': {
         'temperature_2m': temperature,
         'relative_humidity_2m': humidity,

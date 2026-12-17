@@ -25,14 +25,18 @@ class _WeatherScreenState extends State<WeatherScreen> {
     _loadWeather();
   }
 
-  Future<void> _loadWeather() async {
+  Future<void> _refresh() => _loadWeather(forceRefresh: true);
+
+  Future<void> _loadWeather({bool forceRefresh = false}) async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
     try {
-      final weather = await _weatherService.getCurrentWeather();
+      final weather =
+          await _weatherService.getCurrentWeather(forceRefresh: forceRefresh);
+      if (!mounted) return;
       if (weather != null) {
         setState(() {
           _weatherData = weather;
@@ -47,6 +51,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -74,7 +79,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: _loadWeather,
+            onPressed: _refresh,
           ),
         ],
       ),
@@ -103,7 +108,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
           Text(_error ?? 'Please check your internet connection'),
           const SizedBox(height: 24),
           ElevatedButton.icon(
-            onPressed: _loadWeather,
+            onPressed: _refresh,
             icon: const Icon(Icons.refresh),
             label: const Text('Retry'),
           ),
@@ -114,13 +119,14 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
   Widget _buildContent() {
     return RefreshIndicator(
-      onRefresh: _loadWeather,
+      onRefresh: _refresh,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_weatherData?.isSaved == true) _buildSavedNotice(),
             _buildWeatherCard(),
             const SizedBox(height: 20),
             _buildCropSelector(),
@@ -136,6 +142,17 @@ class _WeatherScreenState extends State<WeatherScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSavedNotice() {
+    final saved = _weatherData!.timestamp;
+    final time = '${saved.day}/${saved.month}/${saved.year} '
+        '${saved.hour.toString().padLeft(2, '0')}:'
+        '${saved.minute.toString().padLeft(2, '0')}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text('No internet. Showing weather saved on $time.'),
     );
   }
 
