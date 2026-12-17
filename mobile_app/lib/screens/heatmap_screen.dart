@@ -71,7 +71,7 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
                     .toList();
 
                 return DropdownButtonFormField<String>(
-                  value: _selectedDisease,
+                  initialValue: _selectedDisease,
                   decoration: const InputDecoration(
                     hintText: 'All Diseases',
                     border: OutlineInputBorder(),
