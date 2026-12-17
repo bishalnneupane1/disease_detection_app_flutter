@@ -36,6 +36,11 @@ def build_model(num_classes: int, image_size: int = IMAGE_SIZE, weights="imagene
     return tf.keras.Model(inputs, outputs)
 
 
+def copy_base_weights(weights_path: Path, model):
+    """Reuse the base of an earlier run, even one with a different class list."""
+    model.load_weights(str(weights_path), by_name=True, skip_mismatch=True)
+
+
 def unfreeze_top(model):
     """Make the top of the base trainable. Batch norm stays frozen."""
     base = model.get_layer("mobilenetv2")
@@ -121,7 +126,7 @@ def export_tflite(model, path: Path):
 
 def train(data_dir: Path, out_dir: Path, epochs: int, fine_tune_epochs: int,
           batch_size: int = 32, image_size: int = IMAGE_SIZE, weights="imagenet",
-          verbose: int = 2) -> dict:
+          verbose: int = 2, start_from: Path = None) -> dict:
     """Train, save the best weights, export both model formats and the scores."""
     data_dir, out_dir = Path(data_dir), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -157,6 +162,8 @@ def train(data_dir: Path, out_dir: Path, epochs: int, fine_tune_epochs: int,
     ).batch(batch_size).prefetch(2)
 
     model = build_model(len(classes), image_size, weights)
+    if start_from:
+        copy_base_weights(start_from, model)
     best = tf.keras.callbacks.ModelCheckpoint(
         str(out_dir / "best.weights.h5"), monitor="val_accuracy",
         save_best_only=True, save_weights_only=True, verbose=verbose,
@@ -184,6 +191,9 @@ def train(data_dir: Path, out_dir: Path, epochs: int, fine_tune_epochs: int,
         "lab": lab_score,
         "field": field_score,
     }
+    for folder in sorted(data_dir.glob("field_test_*")):
+        crop = folder.name.removeprefix("field_test_")
+        metrics[crop] = score(model, folder, classes, image_size, batch_size)
     (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
     return metrics
 
@@ -196,11 +206,13 @@ def main():
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--fine-tune-epochs", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--start-from", type=Path, help="weights of an earlier run")
     args = parser.parse_args()
     if not (args.data / "train_lab").is_dir():
         parser.error(f"No prepared photos in {args.data}. Run prepare_data.py first.")
-    metrics = train(args.data, args.out, args.epochs, args.fine_tune_epochs, args.batch_size)
-    print(json.dumps({k: v for k, v in metrics.items() if k.endswith(("accuracy", "known"))}, indent=2))
+    metrics = train(args.data, args.out, args.epochs, args.fine_tune_epochs,
+                    args.batch_size, start_from=args.start_from)
+    print(json.dumps(metrics, indent=2))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ from PIL import Image
 
 tf = pytest.importorskip("tensorflow")
 
-from train_model import build_model, train
+from train_model import build_model, copy_base_weights, train
 
 
 @pytest.fixture
@@ -48,3 +48,26 @@ def test_training_writes_model_labels_and_metrics_to_a_new_folder(tiny_dataset, 
     lite_scores = lite.get_tensor(lite.get_output_details()[0]["index"])
     keras_scores = tf.keras.models.load_model(out / "crop_disease_model.h5").predict(image, verbose=0)
     np.testing.assert_allclose(lite_scores, keras_scores, atol=0.02)
+
+
+def test_an_earlier_run_can_start_a_model_with_more_classes(tmp_path):
+    old = build_model(2, image_size=96, weights=None)
+    old.save_weights(str(tmp_path / "old.weights.h5"))
+    new = build_model(3, image_size=96, weights=None)
+
+    copy_base_weights(tmp_path / "old.weights.h5", new)
+
+    for before, after in zip(old.get_layer("mobilenetv2").get_weights(),
+                             new.get_layer("mobilenetv2").get_weights()):
+        np.testing.assert_array_equal(before, after)
+
+
+def test_scores_each_extra_field_test_folder(tiny_dataset, tmp_path):
+    source = tiny_dataset / "field_test" / "Apple___healthy"
+    (tiny_dataset / "field_test_rice" / "Apple___healthy").mkdir(parents=True)
+    for photo in source.iterdir():
+        target = tiny_dataset / "field_test_rice" / "Apple___healthy" / photo.name
+        target.write_bytes(photo.read_bytes())
+    metrics = train(tiny_dataset, tmp_path / "out", epochs=1, fine_tune_epochs=1,
+                    batch_size=4, image_size=96, weights=None)
+    assert metrics["rice"]["photos"] == 4
