@@ -22,6 +22,24 @@ void main() {
       expect(result.isConclusive, isTrue);
     });
 
+    test('names rice, wheat and banana diseases as the library does', () {
+      const names = {
+        'Rice___Blast': 'Rice Blast',
+        'Rice___Brown_spot': 'Brown Spot',
+        'Rice___Bacterial_leaf_blight': 'Bacterial Leaf Blight',
+        'Rice___Hispa': 'Rice Hispa (Insect)',
+        'Rice___Dead_heart': 'Dead Heart (Stem Borer)',
+        'Wheat___Septoria': 'Septoria Leaf Blotch',
+        'Wheat___Yellow_rust': 'Yellow Rust',
+        'Banana___Sigatoka': 'Sigatoka',
+      };
+      final all = [...names.keys];
+      for (var i = 0; i < all.length; i++) {
+        final scores = List.filled(all.length, 0.0)..[i] = 1;
+        expect(interpretScores(scores, all).disease, names[all[i]]);
+      }
+    });
+
     test('names the crop itself when no crop is chosen', () {
       final result = interpretScores([0, 0, 0, 0.1, 0.8, 0.1], labels);
       expect(result.crop, 'Tomato');
@@ -57,7 +75,7 @@ void main() {
     });
 
     test('rejects a crop the model was not trained on', () {
-      expect(() => interpretScores([1, 0, 0, 0, 0, 0], labels, crop: 'Rice'),
+      expect(() => interpretScores([1, 0, 0, 0, 0, 0], labels, crop: 'Cucumber'),
           throwsArgumentError);
     });
   });
