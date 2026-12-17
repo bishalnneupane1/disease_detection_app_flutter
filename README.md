@@ -4,7 +4,7 @@ A research-oriented mobile AI system for detecting crop diseases from leaf image
 
 ## 🌿 Overview
 
-This project positions you as both a **software engineer** and an **agricultural researcher** building scientific infrastructure for Nepal.
+A research prototype for crop disease detection in Nepal. It has a Flutter app, a FastAPI backend and a training script for a MobileNetV2 image classifier.
 
 ### Key Features
 
