@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 class LocationService {
@@ -34,11 +35,38 @@ class LocationService {
       }
 
       return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 10),
-        ),
+        locationSettings: _settings(),
       );
+    } catch (e) {
+      return _getRecentPosition();
+    }
+  }
+
+  LocationSettings _settings() {
+    const accuracy = LocationAccuracy.high;
+    const timeLimit = Duration(seconds: 10);
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // The phone's own GPS works without internet. Google's location service
+      // would first ask the user to turn on Location Accuracy.
+      return AndroidSettings(
+        accuracy: accuracy,
+        timeLimit: timeLimit,
+        forceLocationManager: true,
+      );
+    }
+    return const LocationSettings(accuracy: accuracy, timeLimit: timeLimit);
+  }
+
+  /// GPS can time out indoors. A position from the last 30 minutes is still
+  /// close enough to tag a scan or look up weather.
+  Future<Position?> _getRecentPosition() async {
+    try {
+      final position = await Geolocator.getLastKnownPosition(
+        forceAndroidLocationManager: true,
+      );
+      if (position == null) return null;
+      final age = DateTime.now().difference(position.timestamp);
+      return age <= const Duration(minutes: 30) ? position : null;
     } catch (e) {
       return null;
     }
