@@ -1,43 +1,61 @@
 # Crop Disease Detection
 
-A research prototype for detecting crop diseases from leaf photos, aimed at farmers in Nepal. It has three parts: a Flutter app, a FastAPI backend, and a training script for a MobileNetV2 image classifier.
+A research prototype that names crop diseases from leaf photos, aimed at farmers in Nepal. It has three parts: a Flutter app that diagnoses on the phone without internet, a FastAPI backend, and the training scripts for the image classifier.
 
-> **Do not use this app to diagnose crops or choose treatments.** No trained model is included. The disease name and confidence score on the result screen are placeholders and do not come from your photo. The treatments shown are for that placeholder disease.
+> **Check every result with a local agricultural office before you spray.** The app can name the wrong disease. Most crops are still on trial, and the app says so on the result screen.
 
 ## What works today
 
+Tested on an Android 16 emulator with a release build. iOS has not been tested.
+
 | Feature | Status |
 |---------|--------|
-| Take or upload a leaf photo | Works |
-| Disease diagnosis | Placeholder results only |
-| Crop auto-detect | Switch is in the app, but no detection runs |
-| Diagnosis history | Works, stored on the device in SQLite |
+| Take or upload a leaf photo | Upload tested. The camera has not been tested on a real phone |
+| Disease diagnosis | Works offline for 12 crops. See the accuracy table below |
+| Crop auto-detect | Works, but choosing the crop yourself is more accurate |
+| Diagnosis history and statistics | Work offline, stored on the phone |
 | Disease library | 39 entries across 11 crops, searchable |
 | Treatment recommendations | Specific advice for 7 diseases, general advice for the rest |
-| Weather and disease risk | 7-day forecast from Open-Meteo, with a rule-based risk score |
-| Disease heatmap | Maps your own GPS-tagged scans, which carry placeholder results |
-| Spoken results | Nepali, falling back to a Hindi or English voice |
-| Confirm or correct a diagnosis | Saved on the device only, not uploaded |
+| Weather and disease risk | Needs internet. Shows the last saved forecast when offline |
+| Disease heatmap | Maps your own GPS-tagged scans. The map needs internet |
+| Spoken results | Nepali, falling back to a Hindi or English voice. Offline, the voice must be installed on the phone |
+| Confirm or correct a diagnosis | Saved on the phone. Uploaded only if the app is built with a backend address |
 | Share a result | Not implemented |
 
-### Known gaps
+## How accurate it is
 
-- The app does not call the backend yet. The API client exists but no screen uses it.
-- The app does not run a TFLite model yet, so there is no on-device diagnosis.
-- The main Android manifest does not request location or internet access. Scans are not GPS-tagged on Android, and weather and map tiles will not load in a release build.
-- The iOS project has no camera, photo library or location usage descriptions, which iOS requires.
-- The only Flutter test is the default template. It does not compile against this app.
+The model knows 59 classes. When it is not confident enough, the app answers "Not sure". The table counts photos the model never saw in training, with the crop chosen by the user. "Right" is the share of given answers that were correct.
+
+| Crop | Test photos | Gives an answer | Right | Where the test photos come from |
+|------|-------------|-----------------|-------|---------------------------------|
+| Grape | 20 | 100% | 95% | PlantDoc, many sources |
+| Apple | 29 | 69% | 95% | PlantDoc |
+| Pepper | 17 | 71% | 92% | PlantDoc |
+| Tomato | 69 | 57% | 72% | PlantDoc |
+| Maize | 26 | 88% | 65% | PlantDoc |
+| Potato | 16 | 94% | 53% | PlantDoc |
+| Banana | 333 | 89% | 94% | Same collections as the training photos |
+| Wheat | 149 | 74% | 92% | Same collection as the training photos |
+| Rice | 1,563 | 59% | 91% | Same collection as the training photos |
+| Rice | 583 | 75% | 57% | Another collection, Bangladesh |
+| Rice | 655 | 66% | 50% | A third collection, Bangladesh |
+
+Rice shows why the source matters: the score falls from 91% to about half on photos taken by other people. Wheat and banana have no such test yet, so expect them to do worse on a real farm than the table says. Peach, cherry and strawberry have no field photos of diseased leaves to test with. Apple, grape and pepper have few test photos.
+
+The app shows an "on trial" warning for every crop except apple, grape and pepper.
 
 ## Project structure
 
 ```
 detection_android_app/
 ├── mobile_app/          # Flutter app
-│   ├── assets/data/     # Bundled treatment data
-│   └── lib/             # Screens, services, models and state
+│   ├── assets/          # Treatment data, fonts and the trained model
+│   ├── lib/             # Screens, services, models and state
+│   └── test/
 ├── backend/             # FastAPI service
-│   └── app/             # Routes, services and database
-└── ml_training/         # MobileNetV2 training script
+│   ├── app/             # Routes, services and database
+│   └── tests/
+└── ml_training/         # Data preparation, training and tests
 ```
 
 ## Getting started
@@ -52,7 +70,11 @@ flutter pub get
 flutter run
 ```
 
-The app runs without the backend.
+The app runs without the backend. To let users upload confirmed diagnoses, pass the address of your server:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://your-server.example/api/v1
+```
 
 ### Backend
 
@@ -68,7 +90,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 Interactive API docs are at http://localhost:8000/docs.
 
-The backend loads a model from `backend/trained_models/crop_disease_model.h5`. If that file is missing, `/predict` returns random placeholder results.
+The backend loads `crop_disease_model.h5` and `disease_labels.txt` from `backend/trained_models/`. They are not in the repository; the training script writes them there. Without them, `/predict` answers with status 503.
 
 Submissions are stored in SQLite by default. Set the `DATABASE_URL` environment variable to use another database.
 
@@ -84,19 +106,19 @@ Submissions are stored in SQLite by default. Set the `DATABASE_URL` environment 
 
 ### Model training
 
-The script expects the 38-class PlantVillage dataset in `ml_training/datasets/PlantVillage/`, with one folder per class. See [ml_training/README.md](ml_training/README.md) for the folder layout.
+The model is a MobileNetV2 trained on free public photos. [ml_training/README.md](ml_training/README.md) lists the datasets with their licenses and explains how to download them, prepare them and train.
+
+### Tests
 
 ```bash
-cd ml_training
-pip install -r requirements.txt
-python scripts/train_model.py
+cd mobile_app && flutter test
+cd backend && pip install -r requirements-dev.txt && python -m pytest
+cd ml_training && python -m pytest
 ```
-
-No completed training run or accuracy figure has been published for this project.
 
 ## Technology
 
-- App: Flutter, Provider, sqflite, flutter_map, flutter_tts
+- App: Flutter, Provider, sqflite, tflite_flutter, flutter_map, flutter_tts
 - Backend: FastAPI, SQLAlchemy, SQLite
 - Training: TensorFlow, MobileNetV2, with export to TFLite
 
@@ -106,8 +128,8 @@ Each treatment names a source, such as FAO, USDA, IRRI, CIMMYT, AVRDC, Cornell U
 
 ## Planned work
 
-- Train a model and connect it to the app
-- Run diagnosis on the device without internet access
+- Improve rice, potato and maize, which are the weakest crops
+- Test wheat and banana on photos from other farms
 - Collect a Nepal Agricultural Disease Dataset (NADD) of geotagged, farmer-verified images. No field data has been collected yet.
 - Compare CNN architectures for plant disease detection
 
@@ -122,4 +144,4 @@ Bishal Nneupane, a precision agriculture researcher from Pokhara, Nepal, and BSc
 
 ## License
 
-MIT License. Free to use for research and education.
+The code is under the MIT License. The training photos belong to their authors and keep their own licenses (CC BY 4.0, and CC BY-SA 3.0 for PlantVillage). They are credited in [ml_training/README.md](ml_training/README.md).
