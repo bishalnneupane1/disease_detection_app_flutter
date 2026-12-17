@@ -111,6 +111,15 @@ Each treatment names a source, such as FAO, USDA, IRRI, CIMMYT, AVRDC, Cornell U
 - Collect a Nepal Agricultural Disease Dataset (NADD) of geotagged, farmer-verified images. No field data has been collected yet.
 - Compare CNN architectures for plant disease detection
 
+## Developed by
+
+Bishal Nneupane, a precision agriculture researcher from Pokhara, Nepal, and BSc Agriculture graduate working in remote sensing, GIS and agricultural data science.
+
+- Website: https://www.bishalnneupane.com.np/
+- GitHub: https://github.com/bishalnneupane1
+- LinkedIn: https://www.linkedin.com/in/bishalnneupane/
+- ORCID: https://orcid.org/0009-0004-0394-3570
+
 ## License
 
 MIT License. Free to use for research and education.
