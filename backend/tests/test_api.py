@@ -4,7 +4,9 @@ import numpy as np
 from PIL import Image
 
 from app.api import routes
-from app.services.prediction_service import DISEASE_CLASSES
+from app.services.prediction_service import PredictionService
+
+CLASSES = ["Potato___Early_blight", "Tomato___Late_blight", "Tomato___healthy"]
 
 
 class FakeModel:
@@ -16,10 +18,15 @@ class FakeModel:
 
     def predict(self, batch, verbose=0):
         self.seen = batch
-        row = np.zeros(len(DISEASE_CLASSES))
+        row = np.zeros(len(CLASSES))
         for name, value in self.scores.items():
-            row[DISEASE_CLASSES.index(name)] = value
+            row[CLASSES.index(name)] = value
         return row[None, :]
+
+
+def install(monkeypatch, model):
+    monkeypatch.setattr(routes.prediction_service, "model", model)
+    monkeypatch.setattr(routes.prediction_service, "classes", CLASSES)
 
 
 def photo(size=(300, 100)):
@@ -44,23 +51,30 @@ def submission(**changes):
     }
 
 
-def test_predict_without_a_model_says_so_instead_of_guessing(client):
+def test_predict_without_a_model_says_so_instead_of_guessing(client, monkeypatch):
+    install(monkeypatch, None)
     response = client.post("/api/v1/predict", files=photo(), data={"crop_type": "Tomato"})
     assert response.status_code == 503
 
 
 def test_predict_only_considers_the_given_crop(client, monkeypatch):
     model = FakeModel(Potato___Early_blight=0.6, Tomato___Late_blight=0.3, Tomato___healthy=0.1)
-    monkeypatch.setattr(routes.prediction_service, "model", model)
+    install(monkeypatch, model)
     response = client.post("/api/v1/predict", files=photo(), data={"crop_type": "Tomato"})
     body = response.json()
     assert body["predicted_disease"] == "Late Blight"
     assert abs(body["confidence"] - 0.75) < 1e-6
 
 
+def test_classes_come_from_the_label_file_next_to_the_model(tmp_path):
+    (tmp_path / "disease_labels.txt").write_text("Rice___Blast\nRice___healthy\n")
+    service = PredictionService(tmp_path)
+    assert service.classes == ["Rice___Blast", "Rice___healthy"]
+
+
 def test_predict_crops_the_middle_square_like_training(client, monkeypatch):
     model = FakeModel(Tomato___healthy=1.0)
-    monkeypatch.setattr(routes.prediction_service, "model", model)
+    install(monkeypatch, model)
     client.post("/api/v1/predict", files=photo(), data={"crop_type": "Tomato"})
     assert model.seen.shape == (1, 224, 224, 3)
     inside = model.seen[0, 2:-2, 2:-2]  # edges blend slightly when resized
@@ -69,13 +83,13 @@ def test_predict_crops_the_middle_square_like_training(client, monkeypatch):
 
 
 def test_predict_rejects_a_crop_the_model_does_not_know(client, monkeypatch):
-    monkeypatch.setattr(routes.prediction_service, "model", FakeModel(Tomato___healthy=1.0))
+    install(monkeypatch, FakeModel(Tomato___healthy=1.0))
     response = client.post("/api/v1/predict", files=photo(), data={"crop_type": "Rice"})
     assert response.status_code == 422
 
 
 def test_predict_rejects_a_file_that_is_not_a_photo(client, monkeypatch):
-    monkeypatch.setattr(routes.prediction_service, "model", FakeModel(Tomato___healthy=1.0))
+    install(monkeypatch, FakeModel(Tomato___healthy=1.0))
     files = {"image": ("leaf.png", b"not a photo", "image/png")}
     response = client.post("/api/v1/predict", files=files, data={"crop_type": "Tomato"})
     assert response.status_code == 400
