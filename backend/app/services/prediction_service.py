@@ -3,55 +3,13 @@ import numpy as np
 from PIL import Image, ImageOps
 import io
 import os
+from pathlib import Path
 from typing import Any, Dict, List
 import logging
 
 logger = logging.getLogger(__name__)
 
-# PlantVillage disease classes (38 classes)
-DISEASE_CLASSES = [
-    "Apple___Apple_scab",
-    "Apple___Black_rot",
-    "Apple___Cedar_apple_rust",
-    "Apple___healthy",
-    "Blueberry___healthy",
-    "Cherry_(including_sour)___Powdery_mildew",
-    "Cherry_(including_sour)___healthy",
-    "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot",
-    "Corn_(maize)___Common_rust_",
-    "Corn_(maize)___Northern_Leaf_Blight",
-    "Corn_(maize)___healthy",
-    "Grape___Black_rot",
-    "Grape___Esca_(Black_Measles)",
-    "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)",
-    "Grape___healthy",
-    "Orange___Haunglongbing_(Citrus_greening)",
-    "Peach___Bacterial_spot",
-    "Peach___healthy",
-    "Pepper,_bell___Bacterial_spot",
-    "Pepper,_bell___healthy",
-    "Potato___Early_blight",
-    "Potato___Late_blight",
-    "Potato___healthy",
-    "Raspberry___healthy",
-    "Soybean___healthy",
-    "Squash___Powdery_mildew",
-    "Strawberry___Leaf_scorch",
-    "Strawberry___healthy",
-    "Tomato___Bacterial_spot",
-    "Tomato___Early_blight",
-    "Tomato___Late_blight",
-    "Tomato___Leaf_Mold",
-    "Tomato___Septoria_leaf_spot",
-    "Tomato___Spider_mites Two-spotted_spider_mite",
-    "Tomato___Target_Spot",
-    "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
-    "Tomato___Tomato_mosaic_virus",
-    "Tomato___healthy",
-]
-
-
-# Crop names used by the app -> PlantVillage class prefix
+# Crop names used by the app -> class prefix, where they differ
 CROP_PREFIXES = {
     "Cherry": "Cherry_(including_sour)",
     "Citrus": "Orange",
@@ -76,19 +34,22 @@ class InvalidPhotoError(ValueError):
 class PredictionService:
     """Service for disease prediction using ML model."""
     
-    def __init__(self):
+    def __init__(self, model_dir=None):
+        folder = Path(model_dir or Path(__file__).resolve().parents[2] / 'trained_models')
         self.model = None
-        self.model_path = os.path.join(
-            os.path.dirname(__file__), 
-            '..', '..', 'trained_models', 'crop_disease_model.h5'
-        )
+        self.classes: List[str] = []
+        self.model_path = str(folder / 'crop_disease_model.h5')
+        # Written by the training script, in the order of the model's scores
+        self.labels_path = folder / 'disease_labels.txt'
         self.input_size = (224, 224)
         self._load_model()
     
     def _load_model(self):
         """Load the trained TensorFlow model."""
         try:
-            if os.path.exists(self.model_path):
+            if self.labels_path.exists():
+                self.classes = self.labels_path.read_text(encoding='utf-8').splitlines()
+            if self.classes and os.path.exists(self.model_path):
                 import tensorflow as tf
                 self.model = tf.keras.models.load_model(self.model_path)
                 logger.info("Model loaded successfully")
@@ -131,7 +92,7 @@ class PredictionService:
         """Indices of the classes that belong to a crop."""
         prefix = CROP_PREFIXES.get(crop_type, crop_type)
         indices = [
-            i for i, name in enumerate(DISEASE_CLASSES)
+            i for i, name in enumerate(self.classes)
             if name.split("___")[0] == prefix
         ]
         if not indices:
@@ -160,7 +121,7 @@ class PredictionService:
         ranked = sorted(indices, key=lambda i: scores[i], reverse=True)[:5]
         top_predictions = [
             {
-                "disease": self._format_disease_name(DISEASE_CLASSES[i]),
+                "disease": self._format_disease_name(self.classes[i]),
                 "confidence": float(scores[i]) / total,
             }
             for i in ranked
