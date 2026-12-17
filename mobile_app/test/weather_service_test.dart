@@ -89,4 +89,35 @@ void main() {
     final risk = weather.calculateDiseaseRisk(data!, 'Tomato');
     expect(risk.riskFactors, contains('High chance of rain in coming days'));
   });
+
+  WeatherData air(double temperature, int humidity) => WeatherData(
+        temperature: temperature,
+        humidity: humidity,
+        precipitation: 0,
+        weatherCode: 0,
+        windSpeed: 1,
+        dailyMaxTemp: const [],
+        dailyMinTemp: const [],
+        dailyPrecipitation: const [],
+        dailyPrecipitationProbability: const [],
+        timestamp: DateTime(2026, 12, 17),
+      );
+
+  test('does not advise spraying when the risk is low', () {
+    final risk = service().calculateDiseaseRisk(air(10.3, 76), 'Tomato');
+    expect(risk.riskLevel, RiskLevel.low);
+    expect(risk.recommendations.join(), isNot(contains('spray')));
+    expect(risk.recommendations.join(), isNot(contains('High')));
+  });
+
+  test('late blight advice is only for tomato and potato', () {
+    for (final crop in ['Rice', 'Wheat', 'Banana']) {
+      final risk = service().calculateDiseaseRisk(air(20, 80), crop);
+      final text = [...risk.riskFactors, ...risk.recommendations].join();
+      expect(text, isNot(contains('Late Blight')), reason: crop);
+      expect(text, isNot(contains('copper')), reason: crop);
+    }
+    final tomato = service().calculateDiseaseRisk(air(20, 80), 'Tomato');
+    expect(tomato.riskFactors.join(), contains('Late Blight'));
+  });
 }
