@@ -20,12 +20,13 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   }
 
-  DiagnosisResult result(String disease, {bool isDemo = false}) =>
+  DiagnosisResult result(String disease,
+          {bool isDemo = false, String crop = 'Apple'}) =>
       DiagnosisResult(
         imagePath: '',
         predictedDisease: disease,
         confidence: 0.9,
-        cropType: 'Tomato',
+        cropType: crop,
         isDemo: isDemo,
       );
 
@@ -35,6 +36,19 @@ void main() {
     expect(find.text('Treatment Recommendations'), findsOneWidget);
     expect(find.textContaining('agricultural office'), findsOneWidget);
     expect(find.textContaining('demo result'), findsNothing);
+    expect(find.textContaining('on trial'), findsNothing);
+  });
+
+  testWidgets('a crop that is not proven in the field says it is on trial',
+      (tester) async {
+    await show(tester, result('Rice Blast', crop: 'Rice'));
+    expect(find.textContaining('Rice diagnosis is on trial'), findsOneWidget);
+  });
+
+  testWidgets('a healthy result for a trial crop carries the warning too',
+      (tester) async {
+    await show(tester, result('Healthy', crop: 'Wheat'));
+    expect(find.textContaining('Wheat diagnosis is on trial'), findsOneWidget);
   });
 
   testWidgets('a demo result is labelled and shows no treatments',
