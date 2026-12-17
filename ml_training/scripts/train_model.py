@@ -1,260 +1,207 @@
-"""
-ML Training Script for Crop Disease Detection
-Transfer learning with MobileNetV2 on PlantVillage dataset
+"""Train the crop disease classifier and export it for the backend and the app.
+
+Run prepare_data.py first. Training uses lab photos (PlantVillage) mixed with
+field photos (PlantDoc). The field test photos are used only for the final score.
 """
 
-import os
+import argparse
+import json
+import math
+from pathlib import Path
+
 import numpy as np
 import tensorflow as tf
-from tensorflow.keras.applications import MobileNetV2
-from tensorflow.keras.layers import Dense, GlobalAveragePooling2D, Dropout
-from tensorflow.keras.models import Model
-from tensorflow.keras.preprocessing.image import ImageDataGenerator
-from tensorflow.keras.callbacks import ModelCheckpoint, EarlyStopping, ReduceLROnPlateau
-import matplotlib.pyplot as plt
+
+IMAGE_SIZE = 224
+FIELD_SHARE = 0.35  # share of each training batch that comes from field photos
+FIRST_UNFROZEN_LAYER = "block_10_expand"
 
 
-# Configuration
-CONFIG = {
-    'image_size': (224, 224),
-    'batch_size': 32,
-    'epochs': 50,
-    'learning_rate': 0.001,
-    'num_classes': 38,  # PlantVillage classes
-    'dataset_path': './datasets/PlantVillage',
-    'model_save_path': '../backend/trained_models/',
-}
-
-
-def create_model(num_classes: int) -> Model:
-    """Create MobileNetV2 model with custom classification head."""
-    
-    # Load MobileNetV2 base (pretrained on ImageNet)
-    base_model = MobileNetV2(
-        weights='imagenet',
+def build_model(num_classes: int, image_size: int = IMAGE_SIZE, weights="imagenet"):
+    """MobileNetV2 with a new classifier. Input pixels are in the range 0 to 1."""
+    base = tf.keras.applications.MobileNetV2(
+        input_shape=(image_size, image_size, 3),
         include_top=False,
-        input_shape=(224, 224, 3)
+        weights=weights,
+        pooling="avg",
     )
-    
-    # Freeze base layers
-    for layer in base_model.layers:
-        layer.trainable = False
-    
-    # Add custom classification head
-    x = base_model.output
-    x = GlobalAveragePooling2D()(x)
-    x = Dense(512, activation='relu')(x)
-    x = Dropout(0.5)(x)
-    x = Dense(256, activation='relu')(x)
-    x = Dropout(0.3)(x)
-    predictions = Dense(num_classes, activation='softmax')(x)
-    
-    model = Model(inputs=base_model.input, outputs=predictions)
-    
-    return model
+    base._name = "mobilenetv2"
+    base.trainable = False
+
+    inputs = tf.keras.Input((image_size, image_size, 3))
+    x = tf.keras.layers.Rescaling(2.0, offset=-1.0)(inputs)
+    x = base(x, training=False)
+    x = tf.keras.layers.Dropout(0.3)(x)
+    outputs = tf.keras.layers.Dense(num_classes, activation="softmax")(x)
+    return tf.keras.Model(inputs, outputs)
 
 
-def create_data_generators(dataset_path: str, image_size: tuple, batch_size: int):
-    """Create training and validation data generators with augmentation."""
-    
-    # Training data augmentation
-    train_datagen = ImageDataGenerator(
-        rescale=1./255,
-        rotation_range=40,
-        width_shift_range=0.2,
-        height_shift_range=0.2,
-        shear_range=0.2,
-        zoom_range=0.2,
-        horizontal_flip=True,
-        fill_mode='nearest',
-        validation_split=0.2
-    )
-    
-    # Training generator
-    train_generator = train_datagen.flow_from_directory(
-        dataset_path,
-        target_size=image_size,
-        batch_size=batch_size,
-        class_mode='categorical',
-        subset='training'
-    )
-    
-    # Validation generator (no augmentation)
-    val_generator = train_datagen.flow_from_directory(
-        dataset_path,
-        target_size=image_size,
-        batch_size=batch_size,
-        class_mode='categorical',
-        subset='validation'
-    )
-    
-    return train_generator, val_generator
+def unfreeze_top(model):
+    """Make the top of the base trainable. Batch norm stays frozen."""
+    base = model.get_layer("mobilenetv2")
+    base.trainable = True
+    reached = False
+    for layer in base.layers:
+        reached = reached or layer.name == FIRST_UNFROZEN_LAYER
+        is_norm = isinstance(layer, tf.keras.layers.BatchNormalization)
+        layer.trainable = reached and not is_norm
 
 
-def train_model():
-    """Main training function."""
-    
-    print("=" * 60)
-    print("Crop Disease Detection - Model Training")
-    print("=" * 60)
-    
-    # Check if dataset exists
-    if not os.path.exists(CONFIG['dataset_path']):
-        print(f"\n⚠️  Dataset not found at {CONFIG['dataset_path']}")
-        print("\nTo download PlantVillage dataset:")
-        print("1. Visit: https://www.kaggle.com/datasets/emmarex/plantdisease")
-        print("2. Download and extract to: ./datasets/PlantVillage/")
-        print("3. Organize by class folders")
-        return
-    
-    # Create model
-    print("\n📦 Creating MobileNetV2 model...")
-    model = create_model(CONFIG['num_classes'])
-    
-    # Compile model
+def list_photos(folder: Path, classes: list):
+    paths, labels = [], []
+    for index, name in enumerate(classes):
+        for path in sorted((folder / name).glob("*.jpg")):
+            paths.append(str(path))
+            labels.append(index)
+    return paths, labels
+
+
+def _dataset(paths, labels, image_size, num_classes, shuffle=False):
+    def load(path, label):
+        photo = tf.io.decode_jpeg(tf.io.read_file(path), channels=3)
+        photo = tf.image.resize(photo, (image_size, image_size)) / 255.0
+        return photo, tf.one_hot(label, num_classes)
+
+    data = tf.data.Dataset.from_tensor_slices((paths, labels))
+    if shuffle:
+        data = data.shuffle(len(paths)).repeat()
+    return data.map(load, num_parallel_calls=tf.data.AUTOTUNE)
+
+
+def _augmenter():
+    return tf.keras.Sequential([
+        tf.keras.layers.RandomFlip("horizontal_and_vertical"),
+        tf.keras.layers.RandomRotation(0.12),
+        tf.keras.layers.RandomZoom((-0.3, 0.15)),
+        tf.keras.layers.RandomContrast(0.3),
+        tf.keras.layers.RandomBrightness(0.2, value_range=(0.0, 1.0)),
+    ])
+
+
+def _compile(model, learning_rate, steps):
+    schedule = tf.keras.optimizers.schedules.CosineDecay(learning_rate, max(steps, 1))
     model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=CONFIG['learning_rate']),
-        loss='categorical_crossentropy',
-        metrics=['accuracy']
+        optimizer=tf.keras.optimizers.Adam(schedule),
+        loss=tf.keras.losses.CategoricalCrossentropy(label_smoothing=0.05),
+        metrics=["accuracy"],
     )
-    
-    print(f"\n📊 Model Summary:")
-    model.summary()
-    
-    # Create data generators
-    print("\n📁 Loading dataset...")
-    train_gen, val_gen = create_data_generators(
-        CONFIG['dataset_path'],
-        CONFIG['image_size'],
-        CONFIG['batch_size']
-    )
-    
-    print(f"Training samples: {train_gen.samples}")
-    print(f"Validation samples: {val_gen.samples}")
-    print(f"Classes: {len(train_gen.class_indices)}")
-    
-    # Save class labels
-    class_labels = {v: k for k, v in train_gen.class_indices.items()}
-    with open(os.path.join(CONFIG['model_save_path'], 'disease_labels.txt'), 'w') as f:
-        for idx in sorted(class_labels.keys()):
-            f.write(f"{class_labels[idx]}\n")
-    
-    # Callbacks
-    os.makedirs(CONFIG['model_save_path'], exist_ok=True)
-    
-    callbacks = [
-        ModelCheckpoint(
-            filepath=os.path.join(CONFIG['model_save_path'], 'crop_disease_model.h5'),
-            monitor='val_accuracy',
-            save_best_only=True,
-            verbose=1
-        ),
-        EarlyStopping(
-            monitor='val_loss',
-            patience=10,
-            restore_best_weights=True
-        ),
-        ReduceLROnPlateau(
-            monitor='val_loss',
-            factor=0.2,
-            patience=5,
-            min_lr=1e-7
-        )
-    ]
-    
-    # Train
-    print("\n🚀 Starting training...")
-    history = model.fit(
-        train_gen,
-        epochs=CONFIG['epochs'],
-        validation_data=val_gen,
-        callbacks=callbacks
-    )
-    
-    # Plot training history
-    plot_training_history(history)
-    
-    # Fine-tuning: Unfreeze top layers of base model
-    print("\n🔧 Fine-tuning: Unfreezing top layers...")
-    base_model = model.layers[0]
-    for layer in base_model.layers[-30:]:
-        layer.trainable = True
-    
-    # Recompile with lower learning rate
-    model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=CONFIG['learning_rate'] / 10),
-        loss='categorical_crossentropy',
-        metrics=['accuracy']
-    )
-    
-    # Continue training
-    history_fine = model.fit(
-        train_gen,
-        epochs=20,
-        validation_data=val_gen,
-        callbacks=callbacks
-    )
-    
-    # Save final model
-    model.save(os.path.join(CONFIG['model_save_path'], 'crop_disease_model_final.h5'))
-    
-    # Convert to TFLite
-    convert_to_tflite(model)
-    
-    print("\n✅ Training complete!")
-    print(f"Model saved to: {CONFIG['model_save_path']}")
 
 
-def convert_to_tflite(model):
-    """Convert Keras model to TensorFlow Lite for mobile deployment."""
-    
-    print("\n📱 Converting to TensorFlow Lite...")
-    
-    # Convert to TFLite
+def score(model, folder: Path, classes: list, image_size: int, batch_size: int) -> dict:
+    """Accuracy over all classes, and when the crop is already known."""
+    paths, labels = list_photos(folder, classes)
+    if not paths:
+        return {"photos": 0}
+    data = _dataset(paths, labels, image_size, len(classes)).batch(batch_size)
+    scores = model.predict(data, verbose=0)
+    labels = np.array(labels)
+
+    crops = np.array([name.split("___")[0] for name in classes])
+    same_crop = crops[None, :] == crops[labels][:, None]
+    within_crop = np.where(same_crop, scores, 0.0)
+
+    per_class = {
+        classes[i]: round(float((within_crop[labels == i].argmax(1) == i).mean()), 3)
+        for i in sorted(set(labels.tolist()))
+    }
+    return {
+        "photos": len(paths),
+        "accuracy": float((scores.argmax(1) == labels).mean()),
+        "accuracy_crop_known": float((within_crop.argmax(1) == labels).mean()),
+        "per_class_crop_known": per_class,
+    }
+
+
+def export_tflite(model, path: Path):
     converter = tf.lite.TFLiteConverter.from_keras_model(model)
     converter.optimizations = [tf.lite.Optimize.DEFAULT]
-    
-    # Quantization for smaller model size
     converter.target_spec.supported_types = [tf.float16]
-    
-    tflite_model = converter.convert()
-    
-    # Save TFLite model
-    tflite_path = os.path.join(CONFIG['model_save_path'], 'crop_disease_model.tflite')
-    with open(tflite_path, 'wb') as f:
-        f.write(tflite_model)
-    
-    print(f"TFLite model saved to: {tflite_path}")
-    print(f"Model size: {len(tflite_model) / 1024 / 1024:.2f} MB")
+    path.write_bytes(converter.convert())
 
 
-def plot_training_history(history):
-    """Plot training and validation accuracy/loss."""
-    
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
-    
-    # Accuracy
-    axes[0].plot(history.history['accuracy'], label='Train')
-    axes[0].plot(history.history['val_accuracy'], label='Validation')
-    axes[0].set_title('Model Accuracy')
-    axes[0].set_xlabel('Epoch')
-    axes[0].set_ylabel('Accuracy')
-    axes[0].legend()
-    axes[0].grid(True)
-    
-    # Loss
-    axes[1].plot(history.history['loss'], label='Train')
-    axes[1].plot(history.history['val_loss'], label='Validation')
-    axes[1].set_title('Model Loss')
-    axes[1].set_xlabel('Epoch')
-    axes[1].set_ylabel('Loss')
-    axes[1].legend()
-    axes[1].grid(True)
-    
-    plt.tight_layout()
-    plt.savefig(os.path.join(CONFIG['model_save_path'], 'training_history.png'))
-    plt.show()
+def train(data_dir: Path, out_dir: Path, epochs: int, fine_tune_epochs: int,
+          batch_size: int = 32, image_size: int = IMAGE_SIZE, weights="imagenet",
+          verbose: int = 2) -> dict:
+    """Train, save the best weights, export both model formats and the scores."""
+    data_dir, out_dir = Path(data_dir), Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tf.keras.utils.set_random_seed(7)
+
+    classes = sorted(p.name for p in (data_dir / "train_lab").iterdir() if p.is_dir())
+    (out_dir / "disease_labels.txt").write_text("\n".join(classes) + "\n")
+
+    lab = list_photos(data_dir / "train_lab", classes)
+    field = list_photos(data_dir / "train_field", classes)
+    augment = _augmenter()
+    training = (
+        tf.data.Dataset.sample_from_datasets(
+            [_dataset(*lab, image_size, len(classes), shuffle=True),
+             _dataset(*field, image_size, len(classes), shuffle=True)],
+            weights=[1 - FIELD_SHARE, FIELD_SHARE],
+            seed=7,
+        )
+        .batch(batch_size)
+        .map(lambda x, y: (tf.clip_by_value(augment(x, training=True), 0.0, 1.0), y),
+             num_parallel_calls=tf.data.AUTOTUNE)
+        .prefetch(2)
+    )
+    steps = math.ceil(len(lab[0]) / (1 - FIELD_SHARE) / batch_size)
+
+    # Repeat the few field photos so both kinds count about equally.
+    val_lab = list_photos(data_dir / "val_lab", classes)
+    val_field = list_photos(data_dir / "val_field", classes)
+    repeats = max(1, round(len(val_lab[0]) / max(1, len(val_field[0]))))
+    validation = _dataset(
+        val_lab[0] + val_field[0] * repeats, val_lab[1] + val_field[1] * repeats,
+        image_size, len(classes),
+    ).batch(batch_size).prefetch(2)
+
+    model = build_model(len(classes), image_size, weights)
+    best = tf.keras.callbacks.ModelCheckpoint(
+        str(out_dir / "best.weights.h5"), monitor="val_accuracy",
+        save_best_only=True, save_weights_only=True, verbose=verbose,
+    )
+
+    _compile(model, 1e-3, steps * epochs)
+    model.fit(training, steps_per_epoch=steps, epochs=epochs,
+              validation_data=validation, callbacks=[best], verbose=verbose)
+
+    unfreeze_top(model)
+    _compile(model, 2e-4, steps * fine_tune_epochs)
+    model.fit(training, steps_per_epoch=steps, epochs=fine_tune_epochs,
+              validation_data=validation, callbacks=[best], verbose=verbose)
+
+    model.load_weights(str(out_dir / "best.weights.h5"))
+    model.save(out_dir / "crop_disease_model.h5", include_optimizer=False)
+    export_tflite(model, out_dir / "crop_disease_model.tflite")
+
+    lab_score = score(model, data_dir / "val_lab", classes, image_size, batch_size)
+    field_score = score(model, data_dir / "field_test", classes, image_size, batch_size)
+    metrics = {
+        "lab_accuracy": lab_score.get("accuracy"),
+        "field_accuracy": field_score.get("accuracy"),
+        "field_accuracy_crop_known": field_score.get("accuracy_crop_known"),
+        "lab": lab_score,
+        "field": field_score,
+    }
+    (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
+    return metrics
+
+
+def main():
+    root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=root / "ml_training" / "datasets" / "prepared")
+    parser.add_argument("--out", type=Path, default=root / "backend" / "trained_models")
+    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--fine-tune-epochs", type=int, default=8)
+    parser.add_argument("--batch-size", type=int, default=32)
+    args = parser.parse_args()
+    if not (args.data / "train_lab").is_dir():
+        parser.error(f"No prepared photos in {args.data}. Run prepare_data.py first.")
+    metrics = train(args.data, args.out, args.epochs, args.fine_tune_epochs, args.batch_size)
+    print(json.dumps({k: v for k, v in metrics.items() if k.endswith(("accuracy", "known"))}, indent=2))
 
 
 if __name__ == "__main__":
-    train_model()
+    main()
