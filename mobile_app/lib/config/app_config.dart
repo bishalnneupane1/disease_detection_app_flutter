@@ -45,6 +45,23 @@ class AppConfig {
     'Peach',
     'Cherry',
     'Strawberry',
+    'Rice',
+    'Wheat',
+    'Banana',
+  ];
+
+  /// Crops without good results on photos from farms the model never saw.
+  /// Scores are in the README. Remove a crop here once it has proved itself.
+  static const List<String> trialCrops = [
+    'Tomato',
+    'Potato',
+    'Maize',
+    'Peach',
+    'Cherry',
+    'Strawberry',
+    'Rice',
+    'Wheat',
+    'Banana',
   ];
 
   // Dataset Collection Settings

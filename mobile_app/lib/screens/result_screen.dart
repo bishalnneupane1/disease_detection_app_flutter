@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../config/app_config.dart';
 import '../config/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
@@ -25,6 +26,11 @@ class _ResultScreenState extends State<ResultScreen> {
 
   bool get _showTreatments =>
       widget.diagnosis.isDisease && !widget.diagnosis.isDemo;
+
+  bool get _isTrialResult =>
+      !widget.diagnosis.isDemo &&
+      !widget.diagnosis.isInconclusive &&
+      AppConfig.trialCrops.contains(widget.diagnosis.cropType);
 
   @override
   void initState() {
@@ -79,6 +85,15 @@ class _ResultScreenState extends State<ResultScreen> {
                   ],
                   _buildDiagnosisCard(),
                   const SizedBox(height: 24),
+                  if (_isTrialResult) ...[
+                    _buildNotice(
+                      '${widget.diagnosis.cropType} diagnosis is on trial. '
+                      'It has not proved reliable on real farm photos and can '
+                      'name the wrong disease.',
+                      AppTheme.warningRed,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (!widget.diagnosis.isDemo) ...[
                     if (_showTreatments) ...[
                       _buildNotice(

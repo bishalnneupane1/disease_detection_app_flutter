@@ -174,8 +174,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
             }).toList(),
           ),
           const SizedBox(height: 8),
+          if (AppConfig.trialCrops.contains(_selectedCrop)) ...[
+            Text(
+              '$_selectedCrop diagnosis is on trial and can name the wrong '
+              'disease.',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppTheme.warningRed),
+            ),
+            const SizedBox(height: 4),
+          ],
           Text(
-            'Rice, wheat and other crops cannot be diagnosed from a photo yet. '
+            'Other crops cannot be diagnosed from a photo yet. '
             'See the Disease Library for them.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
