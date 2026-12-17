@@ -8,13 +8,16 @@ class AppState extends ChangeNotifier {
     DatabaseService? database,
     LocationService? location,
     LeafClassifier? classifier,
+    ApiService? api,
   })  : _dbService = database ?? DatabaseService(),
         _locationService = location ?? LocationService(),
-        _classifier = classifier ?? LeafClassifier();
+        _classifier = classifier ?? LeafClassifier(),
+        _api = api ?? ApiService();
 
   final DatabaseService _dbService;
   final LocationService _locationService;
   final LeafClassifier _classifier;
+  final ApiService _api;
   final TreatmentService _treatmentService = TreatmentService();
 
   // State
@@ -45,6 +48,26 @@ class AppState extends ChangeNotifier {
   Future<void> initialize() async {
     await loadRecentDiagnoses();
     await loadStatistics();
+    await _uploadPending();
+  }
+
+  /// False when confirmed diagnoses stay on the phone.
+  bool get uploadsContributions => _api.isConfigured;
+
+  // Send confirmed scans to the server. Returns true when none are left.
+  // Scans that fail stay pending and are tried again at the next start.
+  Future<bool> _uploadPending() async {
+    if (!_api.isConfigured) return false;
+    try {
+      for (final diagnosis in await _dbService.getPendingUploads()) {
+        if (!await _api.submitResearchData(diagnosis)) return false;
+        await _dbService.markUploaded(diagnosis.id);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('Upload postponed: $e');
+      return false;
+    }
   }
 
   // Load recent diagnoses
@@ -131,7 +154,8 @@ class AppState extends ChangeNotifier {
   }
 
   // Update diagnosis with farmer confirmation
-  Future<void> confirmDiagnosisLabel(
+  // Returns true when it also reached the server.
+  Future<bool> confirmDiagnosisLabel(
       String diagnosisId, String confirmedLabel) async {
     try {
       await _dbService.updateDiagnosisLabel(diagnosisId, confirmedLabel);
@@ -145,9 +169,11 @@ class AppState extends ChangeNotifier {
 
       await loadRecentDiagnoses();
       await loadAllDiagnoses();
+      return await _uploadPending();
     } catch (e) {
       _error = e.toString();
       notifyListeners();
+      return false;
     }
   }
 

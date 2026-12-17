@@ -61,4 +61,23 @@ void main() {
     expect(await service.getDiseaseStatistics(), {'Late Blight': 1});
     await service.close();
   });
+
+  test('keeps a confirmed scan pending until it is uploaded', () async {
+    final service = DatabaseService.at(path);
+    final confirmed = scan('Late Blight');
+    await service.saveDiagnosis(confirmed);
+    await service.saveDiagnosis(scan('Early Blight'));
+    expect(await service.getPendingUploads(), isEmpty);
+
+    await service.updateDiagnosisLabel(confirmed.id, 'Late Blight');
+    expect((await service.getPendingUploads()).single.id, confirmed.id);
+
+    await service.markUploaded(confirmed.id);
+    expect(await service.getPendingUploads(), isEmpty);
+
+    await service.updateDiagnosisLabel(confirmed.id, 'Early Blight');
+    expect((await service.getPendingUploads()).length, 1,
+        reason: 'a corrected label must be sent again');
+    await service.close();
+  });
 }

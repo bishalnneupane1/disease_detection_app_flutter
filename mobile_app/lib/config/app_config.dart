@@ -3,7 +3,9 @@ class AppConfig {
   static const String appVersion = '1.0.0';
 
   // API Configuration
-  static const String apiBaseUrl = 'http://localhost:8000/api/v1';
+  // Set at build time: --dart-define=API_BASE_URL=https://your-server/api/v1
+  // Empty means confirmed diagnoses stay on the phone.
+  static const String apiBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const Duration apiTimeout = Duration(seconds: 30);
 
   // ML Model Configuration

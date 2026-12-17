@@ -109,7 +109,7 @@ class _ContributeScreenState extends State<ContributeScreen> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Text(
-              'Your contributions help improve crop disease detection AI and support agricultural research in Nepal. Every validated diagnosis adds to our scientific dataset.',
+              'Confirm or correct your scans. The goal is an open dataset of crop diseases in Nepal.',
               style: TextStyle(color: Colors.white),
             ),
           ),
@@ -245,14 +245,14 @@ class _ContributeScreenState extends State<ContributeScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          _buildInfoItem('📸', 'Your leaf images train better AI models'),
-          _buildInfoItem('🏷️', 'Validated labels improve accuracy'),
+          _buildInfoItem('🏷️', 'Confirmed labels show where the app is wrong'),
           _buildInfoItem('📍', 'GPS data helps map disease spread'),
-          _buildInfoItem('📊', 'Research papers cite this dataset'),
           const SizedBox(height: 12),
-          const Text(
-            'All data is anonymized and used only for agricultural research purposes.',
-            style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+          Text(
+            context.read<AppState>().uploadsContributions
+                ? 'When you confirm a scan, its crop, disease, time and GPS position are sent to the research server. Photos stay on this phone.'
+                : 'Your scans stay on this phone. Nothing is uploaded.',
+            style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
           ),
         ],
       ),
@@ -425,11 +425,13 @@ class _ContributeScreenState extends State<ContributeScreen> {
   }
 
   Future<void> _confirmLabel(AppState state, String id, String label) async {
-    await state.confirmDiagnosisLabel(id, label);
+    final uploaded = await state.confirmDiagnosisLabel(id, label);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Thank you! Contribution recorded.'),
+        SnackBar(
+          content: Text(uploaded
+              ? 'Thank you! Sent to the research dataset.'
+              : 'Thank you! Saved on this phone.'),
           backgroundColor: Colors.teal,
         ),
       );

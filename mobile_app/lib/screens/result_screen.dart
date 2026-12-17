@@ -488,7 +488,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Is this diagnosis correct? Your feedback helps improve our AI and contributes to agricultural research in Nepal.',
+            'Is this diagnosis correct? Confirm it, or enter the right disease.',
           ),
           const SizedBox(height: 16),
           if (!_isContributing) ...[
@@ -568,9 +568,10 @@ class _ResultScreenState extends State<ResultScreen> {
   Future<void> _confirmDiagnosis(bool isCorrect) async {
     final label = isCorrect
         ? widget.diagnosis.predictedDisease
-        : _confirmedLabel ?? widget.diagnosis.predictedDisease;
+        : _confirmedLabel?.trim() ?? '';
+    if (label.isEmpty) return;
 
-    await context.read<AppState>().confirmDiagnosisLabel(
+    final uploaded = await context.read<AppState>().confirmDiagnosisLabel(
           widget.diagnosis.id,
           label,
         );
@@ -578,7 +579,9 @@ class _ResultScreenState extends State<ResultScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Thank you for contributing to research!'),
+          content: Text(uploaded
+              ? 'Thank you! Sent to the research dataset.'
+              : 'Thank you! Saved on this phone.'),
           backgroundColor: Colors.teal,
           behavior: SnackBarBehavior.floating,
           shape:

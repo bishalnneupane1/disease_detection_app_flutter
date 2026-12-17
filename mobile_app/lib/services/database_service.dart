@@ -39,6 +39,8 @@ class DatabaseService {
       // Version 1 only ever saved placeholder results.
       await db.execute(
           'ALTER TABLE diagnoses ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE diagnoses ADD COLUMN is_uploaded INTEGER NOT NULL DEFAULT 0');
       await db.update('diagnoses', {'is_demo': 1});
     }
   }
@@ -70,7 +72,8 @@ class DatabaseService {
         farmer_confirmed_label TEXT,
         is_validated INTEGER DEFAULT 0,
         environmental_metadata TEXT,
-        is_demo INTEGER NOT NULL DEFAULT 0
+        is_demo INTEGER NOT NULL DEFAULT 0,
+        is_uploaded INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -139,10 +142,28 @@ class DatabaseService {
       {
         'farmer_confirmed_label': confirmedLabel,
         'is_validated': 1,
+        'is_uploaded': 0,
       },
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  /// Confirmed scans the server does not have yet.
+  Future<List<DiagnosisResult>> getPendingUploads() async {
+    final db = await database;
+    final maps = await db.query(
+      'diagnoses',
+      where: 'is_validated = 1 AND is_uploaded = 0 AND is_demo = 0',
+      orderBy: 'timestamp',
+    );
+    return maps.map(_fromRow).toList();
+  }
+
+  Future<void> markUploaded(String id) async {
+    final db = await database;
+    await db.update('diagnoses', {'is_uploaded': 1},
+        where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> deleteDiagnosis(String id) async {

@@ -1,15 +1,24 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' show basename;
 import '../config/app_config.dart';
 import '../models/models.dart';
 
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
-  ApiService._internal();
+  ApiService._internal()
+      : baseUrl = AppConfig.apiBaseUrl,
+        _client = http.Client();
 
-  final String baseUrl = AppConfig.apiBaseUrl;
+  ApiService.custom({required this.baseUrl, required http.Client client})
+      : _client = client;
+
+  final String baseUrl;
+  final http.Client _client;
+
+  bool get isConfigured => baseUrl.isNotEmpty;
 
   Future<Map<String, dynamic>> predictDisease(
       File imageFile, String cropType) async {
@@ -76,11 +85,15 @@ class ApiService {
 
   Future<bool> submitResearchData(DiagnosisResult result) async {
     try {
-      final response = await http
+      final response = await _client
           .post(
             Uri.parse('$baseUrl/dataset/submit'),
             headers: {'Content-Type': 'application/json'},
-            body: json.encode(result.toJson()),
+            // The photo stays on the phone, so send only its file name.
+            body: json.encode({
+              ...result.toJson(),
+              'image_path': basename(result.imagePath),
+            }),
           )
           .timeout(AppConfig.apiTimeout);
 
