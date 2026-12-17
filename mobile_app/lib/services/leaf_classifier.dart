@@ -65,8 +65,13 @@ List<double> _runModel(Uint8List model, Uint8List photo, int labelCount) {
   }
 }
 
-/// Crops the middle square of a photo, as in training, and scales pixels to
-/// the range 0 to 1.
+/// Size the training photos were saved at before the model resized them.
+const _trainingPhotoSize = 256;
+
+/// Crops the middle square of a photo and scales pixels to the range 0 to 1.
+///
+/// It resizes in the same two steps as training. The model is sensitive to
+/// this: a sharper or more jagged picture gives different scores.
 Float32List photoToInput(Uint8List photo, int size) {
   img.Image? decoded;
   try {
@@ -79,27 +84,59 @@ Float32List photoToInput(Uint8List photo, int size) {
   }
   final upright = img.bakeOrientation(decoded);
   final side = math.min(upright.width, upright.height);
-  final square = img.copyResize(
-    img.copyCrop(
-      upright,
-      x: (upright.width - side) ~/ 2,
-      y: (upright.height - side) ~/ 2,
-      width: side,
-      height: side,
-    ),
-    width: size,
-    height: size,
-    interpolation: img.Interpolation.average,
+  final square = img.copyCrop(
+    upright,
+    x: (upright.width - side) ~/ 2,
+    y: (upright.height - side) ~/ 2,
+    width: side,
+    height: side,
   );
 
-  final input = Float32List(size * size * 3);
+  final pixels = Float32List(side * side * 3);
   var i = 0;
   for (final pixel in square) {
-    input[i++] = pixel.rNormalized.toDouble();
-    input[i++] = pixel.gNormalized.toDouble();
-    input[i++] = pixel.bNormalized.toDouble();
+    pixels[i++] = pixel.rNormalized.toDouble();
+    pixels[i++] = pixel.gNormalized.toDouble();
+    pixels[i++] = pixel.bNormalized.toDouble();
   }
-  return input;
+  final smooth = _resize(pixels, side, _trainingPhotoSize, blend: true);
+  return _resize(smooth, _trainingPhotoSize, size, blend: false);
+}
+
+/// Bilinear resize of a square RGB picture.
+///
+/// With [blend], every source pixel counts when shrinking, like Pillow does.
+/// Without it only the nearest two are mixed, like TensorFlow does.
+Float32List _resize(Float32List source, int from, int to,
+    {required bool blend}) {
+  final ratio = from / to;
+  final reach = blend ? math.max(ratio, 1.0) : 1.0;
+
+  // Resizes each row and swaps the axes, so running it twice does both.
+  Float32List pass(Float32List input, int rows) {
+    final output = Float32List(to * rows * 3);
+    for (var x = 0; x < to; x++) {
+      final center = (x + 0.5) * ratio - 0.5;
+      final first = math.max(0, (center - reach).ceil());
+      final last = math.min(from - 1, (center + reach).floor());
+      final weights = [
+        for (var s = first; s <= last; s++) 1 - (s - center).abs() / reach,
+      ];
+      final total = weights.fold(0.0, (sum, weight) => sum + weight);
+      for (var y = 0; y < rows; y++) {
+        for (var channel = 0; channel < 3; channel++) {
+          var value = 0.0;
+          for (var s = first; s <= last; s++) {
+            value += input[(y * from + s) * 3 + channel] * weights[s - first];
+          }
+          output[(x * rows + y) * 3 + channel] = value / total;
+        }
+      }
+    }
+    return output;
+  }
+
+  return pass(pass(source, from), to);
 }
 
 /// Turns raw model scores into a crop and disease.
