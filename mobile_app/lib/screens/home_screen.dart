@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../config/theme.dart';
 import '../config/app_config.dart';
 import '../providers/app_state.dart';
+import '../models/models.dart';
 import '../widgets/widgets.dart';
 import '../services/offline_service.dart';
 import 'capture_screen.dart';
@@ -171,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontWeight: FontWeight.bold, color: Colors.orange),
                 ),
                 Text(
-                  'Using local AI model. Some features may be limited.',
+                  'Leaf diagnosis still works. Weather and maps need internet.',
                   style: TextStyle(fontSize: 12, color: Colors.orange.shade800),
                 ),
               ],
@@ -185,9 +186,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildQuickStats() {
     return Consumer<AppState>(
       builder: (context, state, _) {
-        final totalScans = state.statistics.values.fold(0, (a, b) => a + b);
-        final uniqueDiseases = state.statistics.keys.length;
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -202,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: StatCard(
                     icon: Icons.document_scanner,
                     title: 'Total Scans',
-                    value: totalScans.toString(),
+                    value: state.totalScans.toString(),
                     color: AppTheme.primaryGreen,
                   ),
                 ),
@@ -211,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: StatCard(
                     icon: Icons.bug_report,
                     title: 'Diseases Found',
-                    value: uniqueDiseases.toString(),
+                    value: state.diseasesFound.toString(),
                     color: AppTheme.accentOrange,
                   ),
                 ),
@@ -316,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDiagnosisCard(diagnosis) {
+  Widget _buildDiagnosisCard(DiagnosisResult diagnosis) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -351,7 +349,9 @@ class _HomeScreenState extends State<HomeScreen> {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(diagnosis.cropType),
+            Text(diagnosis.isDemo
+                ? '${diagnosis.cropType} (demo result)'
+                : diagnosis.cropType),
             const SizedBox(height: 4),
             Text(
               _formatDate(diagnosis.timestamp),
