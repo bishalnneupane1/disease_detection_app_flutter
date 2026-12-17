@@ -11,6 +11,23 @@ Trains the crop disease classifier and exports it for the app and the backend.
 
 A model trained only on PlantVillage learns the plain backgrounds and does poorly on real photos. PlantDoc is mixed in for that reason, and its test photos are kept out of training so they can show how the model does in the field.
 
+PlantVillage and PlantDoc have no rice, wheat or banana photos. These sets fill the gap. The first column is the folder name in `datasets/extra/`.
+
+| Folder | Dataset | Photos | Use | License |
+|--------|---------|--------|-----|---------|
+| `paddy` | [Paddy Doctor](https://ieee-dataport.org/documents/paddy-doctor-visual-image-dataset-automated-paddy-disease-classification-and-benchmarking), from [this copy](https://github.com/ai-agriculture-circuits-and-systems/paddy_disease_classification) | 10,407 rice plants, India | Training, validation, test | CC BY 4.0 |
+| `rice_india` | [Rice Leaf Disease India](https://huggingface.co/datasets/Project-AgML/rice_leaf_disease_classification_india) (Sethy et al.) | 5,932 rice leaves | Training, validation | CC BY 4.0 |
+| `rice_close` | [Rice Disease Bangladesh](https://huggingface.co/datasets/Project-AgML/rice_disease_classification_bangladesh) | 2,769 rice leaves on white | Training, validation | CC BY 4.0 |
+| `rice_bd` | [Rice Leaf Disease BD](https://huggingface.co/datasets/Project-AgML/rice_leaf_disease_classification_bd) | 773 rice leaves, Bangladesh | Test only | CC BY 4.0 |
+| `rice_dhan` | [Dhan-Shomadhan](https://huggingface.co/datasets/Project-AgML/Dhan-Shomadhan_rice_leaf_disease_classification) | 1,106 rice leaves, Bangladesh | Test only | CC BY 4.0 |
+| `wheat` | [Long et al. 2023](https://zenodo.org/records/7573133), John Innes Centre | 999 wheat plants outdoors | Training, validation, test | CC BY 4.0 |
+| `banana` | [BananaLSD](https://huggingface.co/datasets/Project-AgML/BananaLSD_leaf_disease_classification) | 937 banana leaves | Training, validation, test | CC BY 4.0 |
+| `banana_eth` | [Banana Leaf Disease](https://huggingface.co/datasets/Project-AgML/banana_leaf_disease_classification) (Hailu, 2021) | 1,288 banana leaves | Training, validation, test | CC BY 4.0 |
+
+Public datasets copy photos from each other. `prepare_data.py` finds copies, including turned and mirrored ones, and leaves them out of the test-only sets.
+
+Wheat and banana have no test set from a separate source, so their scores come from the same sources as the training photos. Expect lower accuracy on farms elsewhere.
+
 ## Setup
 
 Use Python 3.9, 3.10 or 3.11.
@@ -32,6 +49,16 @@ git -C source sparse-checkout set raw/color
 ```
 
 Then download PlantDoc as a ZIP from GitHub and extract it to `datasets/PlantDoc-Dataset-master/`. Some of its file names contain characters that Windows does not allow. If your unzip tool stops on them, rename those files.
+
+The rice, wheat and banana photos have their own download script (about 5 GB). It needs `pyarrow`, which conflicts with the NumPy version TensorFlow uses here, so run it from a second environment:
+
+```bash
+python -m venv datasets/.fetch-venv
+datasets/.fetch-venv/Scripts/pip install pyarrow      # Linux and macOS: bin/pip
+datasets/.fetch-venv/Scripts/python scripts/fetch_extra_crops.py
+```
+
+`prepare_data.py` skips any of these folders that are missing.
 
 ## Train
 
