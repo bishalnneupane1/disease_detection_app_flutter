@@ -7,7 +7,7 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
 
     <application
-        android:label="crop_disease_detector"
+        android:label="Crop Disease Detector"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
