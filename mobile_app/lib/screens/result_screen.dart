@@ -23,14 +23,19 @@ class _ResultScreenState extends State<ResultScreen> {
   final VoiceService _voiceService = VoiceService();
   bool _isSpeaking = false;
 
+  bool get _showTreatments =>
+      widget.diagnosis.isDisease && !widget.diagnosis.isDemo;
+
   @override
   void initState() {
     super.initState();
     // Load treatments for the diagnosed disease
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context
-          .read<AppState>()
-          .loadTreatments(widget.diagnosis.predictedDisease);
+      if (_showTreatments) {
+        context
+            .read<AppState>()
+            .loadTreatments(widget.diagnosis.predictedDisease);
+      }
     });
   }
 
@@ -42,11 +47,12 @@ class _ResultScreenState extends State<ResultScreen> {
         backgroundColor: AppTheme.primaryGreen,
         foregroundColor: Colors.white,
         actions: [
-          IconButton(
-            icon: Icon(_isSpeaking ? Icons.stop : Icons.volume_up),
-            onPressed: _toggleSpeech,
-            tooltip: _isSpeaking ? 'Stop' : 'Speak in Nepali',
-          ),
+          if (!widget.diagnosis.isDemo)
+            IconButton(
+              icon: Icon(_isSpeaking ? Icons.stop : Icons.volume_up),
+              onPressed: _toggleSpeech,
+              tooltip: _isSpeaking ? 'Stop' : 'Speak in Nepali',
+            ),
           IconButton(
             icon: const Icon(Icons.share),
             onPressed: _shareResult,
@@ -63,11 +69,32 @@ class _ResultScreenState extends State<ResultScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (widget.diagnosis.isDemo) ...[
+                    _buildNotice(
+                      'This is a demo result from an older version of the '
+                      'app. It was not based on your photo. Do not act on it.',
+                      AppTheme.warningRed,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   _buildDiagnosisCard(),
                   const SizedBox(height: 24),
-                  _buildTreatmentSection(),
-                  const SizedBox(height: 24),
-                  _buildContributeSection(),
+                  if (!widget.diagnosis.isDemo) ...[
+                    if (_showTreatments) ...[
+                      _buildNotice(
+                        'This is an estimate from one photo and can be wrong. '
+                        'Check with your local agricultural office before '
+                        'you spray.',
+                        AppTheme.accentOrange,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    widget.diagnosis.isInconclusive
+                        ? _buildPhotoTips()
+                        : _buildTreatmentSection(),
+                    const SizedBox(height: 24),
+                    _buildContributeSection(),
+                  ],
                   const SizedBox(height: 32),
                 ],
               ),
@@ -75,6 +102,43 @@ class _ResultScreenState extends State<ResultScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildNotice(String message, Color color) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber, color: color),
+          const SizedBox(width: 12),
+          Expanded(child: Text(message)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoTips() {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Take another photo',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        ),
+        SizedBox(height: 8),
+        Text('• Fill the frame with one leaf'),
+        Text('• Use daylight and keep the photo sharp'),
+        Text('• Show the damaged part clearly'),
+        Text('• Choose the crop yourself if you know it'),
+      ],
     );
   }
 
@@ -105,42 +169,44 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Widget _buildDiagnosisCard() {
-    final isHealthy =
-        widget.diagnosis.predictedDisease.toLowerCase() == 'healthy';
+    final diagnosis = widget.diagnosis;
+    final (color, icon, title) = switch (diagnosis) {
+      _ when diagnosis.isHealthy => (
+          AppTheme.successGreen,
+          Icons.check_circle,
+          'Healthy Plant'
+        ),
+      _ when diagnosis.isInconclusive => (
+          Colors.blueGrey,
+          Icons.help_outline,
+          'No clear result'
+        ),
+      _ => (AppTheme.warningRed, Icons.warning, 'Disease Detected'),
+    };
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isHealthy
-            ? AppTheme.successGreen.withValues(alpha: 0.1)
-            : AppTheme.warningRed.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isHealthy ? AppTheme.successGreen : AppTheme.warningRed,
-          width: 2,
-        ),
+        border: Border.all(color: color, width: 2),
       ),
       child: Column(
         children: [
           Row(
             children: [
-              Icon(
-                isHealthy ? Icons.check_circle : Icons.warning,
-                color: isHealthy ? AppTheme.successGreen : AppTheme.warningRed,
-                size: 40,
-              ),
+              Icon(icon, color: color, size: 40),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isHealthy ? 'Healthy Plant' : 'Disease Detected',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: isHealthy
-                                ? AppTheme.successGreen
-                                : AppTheme.warningRed,
-                          ),
+                      title,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(color: color),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -428,17 +494,19 @@ class _ResultScreenState extends State<ResultScreen> {
           if (!_isContributing) ...[
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _confirmDiagnosis(true),
-                    icon: const Icon(Icons.check),
-                    label: const Text('Correct'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.successGreen,
+                if (!widget.diagnosis.isInconclusive) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _confirmDiagnosis(true),
+                      icon: const Icon(Icons.check),
+                      label: const Text('Correct'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.successGreen,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => setState(() => _isContributing = true),
