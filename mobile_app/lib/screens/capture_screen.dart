@@ -327,7 +327,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         source: source,
         maxWidth: 1024,
         maxHeight: 1024,
-        imageQuality: 85,
+        imageQuality: 95, // lower values blur detail the model needs
       );
 
       if (image != null) {
