@@ -7,7 +7,12 @@ import '../models/models.dart';
 class DatabaseService {
   static final DatabaseService _instance = DatabaseService._internal();
   factory DatabaseService() => _instance;
-  DatabaseService._internal();
+  DatabaseService._internal() : _path = null;
+
+  /// Opens the database at [path] instead of the app's own folder.
+  DatabaseService.at(String path) : _path = path;
+
+  final String? _path;
 
   Database? _database;
 
@@ -17,14 +22,38 @@ class DatabaseService {
   }
 
   Future<Database> _initDatabase() async {
-    final documentsDirectory = await getApplicationDocumentsDirectory();
-    final path = join(documentsDirectory.path, 'crop_disease.db');
+    final path = _path ??
+        join(
+            (await getApplicationDocumentsDirectory()).path, 'crop_disease.db');
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createTables,
+      onUpgrade: _upgradeTables,
     );
+  }
+
+  Future<void> _upgradeTables(Database db, int from, int to) async {
+    if (from < 2) {
+      // Version 1 only ever saved placeholder results.
+      await db.execute(
+          'ALTER TABLE diagnoses ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0');
+      await db.update('diagnoses', {'is_demo': 1});
+    }
+  }
+
+  Future<void> close() async {
+    await _database?.close();
+    _database = null;
+  }
+
+  DiagnosisResult _fromRow(Map<String, Object?> row) {
+    return DiagnosisResult.fromJson({
+      ...row,
+      'is_validated': row['is_validated'] == 1,
+      'is_demo': row['is_demo'] == 1,
+    });
   }
 
   Future<void> _createTables(Database db, int version) async {
@@ -40,7 +69,8 @@ class DatabaseService {
         longitude REAL,
         farmer_confirmed_label TEXT,
         is_validated INTEGER DEFAULT 0,
-        environmental_metadata TEXT
+        environmental_metadata TEXT,
+        is_demo INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -79,7 +109,9 @@ class DatabaseService {
     final db = await database;
     await db.insert(
       'diagnoses',
-      diagnosis.toJson()..['is_validated'] = diagnosis.isValidated ? 1 : 0,
+      diagnosis.toJson()
+        ..['is_validated'] = diagnosis.isValidated ? 1 : 0
+        ..['is_demo'] = diagnosis.isDemo ? 1 : 0,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
@@ -87,12 +119,7 @@ class DatabaseService {
   Future<List<DiagnosisResult>> getAllDiagnoses() async {
     final db = await database;
     final maps = await db.query('diagnoses', orderBy: 'timestamp DESC');
-    return maps
-        .map((e) => DiagnosisResult.fromJson({
-              ...e,
-              'is_validated': e['is_validated'] == 1,
-            }))
-        .toList();
+    return maps.map(_fromRow).toList();
   }
 
   Future<List<DiagnosisResult>> getRecentDiagnoses({int limit = 5}) async {
@@ -102,12 +129,7 @@ class DatabaseService {
       orderBy: 'timestamp DESC',
       limit: limit,
     );
-    return maps
-        .map((e) => DiagnosisResult.fromJson({
-              ...e,
-              'is_validated': e['is_validated'] == 1,
-            }))
-        .toList();
+    return maps.map(_fromRow).toList();
   }
 
   Future<void> updateDiagnosisLabel(String id, String confirmedLabel) async {
@@ -128,29 +150,13 @@ class DatabaseService {
     await db.delete('diagnoses', where: 'id = ?', whereArgs: [id]);
   }
 
-  // Get unvalidated diagnoses for research contribution
-  Future<List<DiagnosisResult>> getUnvalidatedDiagnoses() async {
-    final db = await database;
-    final maps = await db.query(
-      'diagnoses',
-      where: 'is_validated = ?',
-      whereArgs: [0],
-      orderBy: 'timestamp DESC',
-    );
-    return maps
-        .map((e) => DiagnosisResult.fromJson({
-              ...e,
-              'is_validated': false,
-            }))
-        .toList();
-  }
-
   // Statistics
   Future<Map<String, int>> getDiseaseStatistics() async {
     final db = await database;
     final result = await db.rawQuery('''
       SELECT predicted_disease, COUNT(*) as count 
       FROM diagnoses 
+      WHERE is_demo = 0
       GROUP BY predicted_disease 
       ORDER BY count DESC
     ''');
@@ -161,12 +167,6 @@ class DatabaseService {
             e['count'] as int,
           )),
     );
-  }
-
-  Future<int> getTotalDiagnoses() async {
-    final db = await database;
-    final result = await db.rawQuery('SELECT COUNT(*) as count FROM diagnoses');
-    return result.first['count'] as int;
   }
 
   // Save image to local storage

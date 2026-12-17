@@ -1,6 +1,9 @@
 import 'package:uuid/uuid.dart';
 
 class DiagnosisResult {
+  /// Shown instead of a disease when the model was not sure enough.
+  static const inconclusiveLabel = 'Not sure';
+
   final String id;
   final String imagePath;
   final String predictedDisease;
@@ -12,6 +15,9 @@ class DiagnosisResult {
   final String? farmerConfirmedLabel;
   final bool isValidated;
   final Map<String, dynamic>? environmentalMetadata;
+
+  /// True for placeholder results saved before the app had a model.
+  final bool isDemo;
 
   DiagnosisResult({
     String? id,
@@ -25,6 +31,7 @@ class DiagnosisResult {
     this.farmerConfirmedLabel,
     this.isValidated = false,
     this.environmentalMetadata,
+    this.isDemo = false,
   })  : id = id ?? const Uuid().v4(),
         timestamp = timestamp ?? DateTime.now();
 
@@ -43,6 +50,7 @@ class DiagnosisResult {
       farmerConfirmedLabel: json['farmer_confirmed_label'],
       isValidated: json['is_validated'] ?? false,
       environmentalMetadata: json['environmental_metadata'],
+      isDemo: json['is_demo'] ?? false,
     );
   }
 
@@ -59,6 +67,7 @@ class DiagnosisResult {
       'farmer_confirmed_label': farmerConfirmedLabel,
       'is_validated': isValidated,
       'environmental_metadata': environmentalMetadata,
+      'is_demo': isDemo,
     };
   }
 
@@ -78,8 +87,13 @@ class DiagnosisResult {
       farmerConfirmedLabel: farmerConfirmedLabel ?? this.farmerConfirmedLabel,
       isValidated: isValidated ?? this.isValidated,
       environmentalMetadata: environmentalMetadata,
+      isDemo: isDemo,
     );
   }
+
+  bool get isHealthy => predictedDisease.toLowerCase() == 'healthy';
+  bool get isInconclusive => predictedDisease == inconclusiveLabel;
+  bool get isDisease => !isHealthy && !isInconclusive;
 
   String get confidencePercentage =>
       '${(confidence * 100).toStringAsFixed(1)}%';
