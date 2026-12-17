@@ -5,7 +5,7 @@ import random
 from PIL import Image
 
 from prepare_data import (
-    add_crop, add_test_only, center_square, is_copy, leaf_group, photo_hash, prepare,
+    add_crop, add_extra_crops, add_test_only, center_square, is_copy, leaf_group, photo_hash, prepare,
     split_by_group,
 )
 
@@ -102,7 +102,7 @@ def test_test_photos_that_are_copies_of_training_photos_are_dropped(tmp_path):
     _noise(tmp_path / "bd" / "Blast" / "new.jpg", seed=2)
     out = tmp_path / "out"
     counts = add_test_only(tmp_path / "bd", {"Blast": "Rice___Blast"}, out,
-                           "field_test_rice", known=tmp_path / "train")
+                           "field_test_rice", known=[tmp_path / "train"])
     assert counts == {"field_test_rice": 1}
 
 
@@ -118,3 +118,36 @@ def test_copies_inside_one_dataset_stay_on_one_side_of_the_split(tmp_path):
     for a, b in itertools.combinations(hashes.values(), 2):
         assert a and b
         assert all(not is_copy(x, b) for x in a)
+
+
+def test_extra_datasets_are_mixed_in_and_missing_ones_are_skipped(tmp_path, capsys):
+    extra = tmp_path / "extra"
+    for i in range(20):
+        _noise(extra / "wheat" / "Septoria" / f"{i}.jpg", seed=i)
+        _noise(extra / "rice_india" / "Blast" / f"{i}.jpg", seed=100 + i)
+    _noise(extra / "rice_bd" / "leaf_blast" / "copy.jpg", seed=100, quality=60)
+    _noise(extra / "rice_bd" / "leaf_blast" / "new.jpg", seed=500)
+    out = tmp_path / "out"
+
+    add_extra_crops(extra, out, max_train=100, max_val=100)
+
+    def count(split, name):
+        return len(list((out / split / name).glob("*.jpg")))
+
+    assert count("field_test_wheat", "Wheat___Septoria") == 3
+    assert count("train_lab", "Wheat___Septoria") == 14
+    assert count("train_lab", "Rice___Blast") + count("val_lab", "Rice___Blast") == 20
+    assert count("field_test_rice_bangladesh", "Rice___Blast") == 1
+    assert "paddy" in capsys.readouterr().out
+
+
+def test_turned_and_mirrored_copies_are_dropped_too(tmp_path):
+    _noise(tmp_path / "train" / "a.jpg", seed=1)
+    original = Image.open(tmp_path / "train" / "a.jpg")
+    folder = tmp_path / "bd" / "Blast"
+    folder.mkdir(parents=True)
+    original.rotate(90).save(folder / "turned.jpg")
+    original.transpose(Image.FLIP_LEFT_RIGHT).save(folder / "mirrored.jpg")
+    counts = add_test_only(tmp_path / "bd", {"Blast": "Rice___Blast"}, tmp_path / "out",
+                           "field_test_rice", known=[tmp_path / "train"])
+    assert counts == {"field_test_rice": 0}
