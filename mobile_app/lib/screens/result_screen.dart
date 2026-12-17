@@ -234,10 +234,11 @@ class _ResultScreenState extends State<ResultScreen> {
                   ],
                 ),
               ),
-              ConfidenceIndicator(
-                confidence: widget.diagnosis.confidence,
-                size: 70,
-              ),
+              if (!diagnosis.isInconclusive)
+                ConfidenceIndicator(
+                  confidence: widget.diagnosis.confidence,
+                  size: 70,
+                ),
             ],
           ),
           const SizedBox(height: 16),

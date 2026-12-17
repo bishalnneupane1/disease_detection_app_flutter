@@ -363,10 +363,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        trailing: ConfidenceIndicator(
-          confidence: diagnosis.confidence,
-          size: 50,
-        ),
+        trailing: diagnosis.isInconclusive
+            ? null
+            : ConfidenceIndicator(
+                confidence: diagnosis.confidence,
+                size: 50,
+              ),
       ),
     ).animate().fadeIn().slideX(begin: 0.1);
   }

@@ -171,10 +171,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           ),
                           Row(
                             children: [
-                              ConfidenceIndicator(
-                                confidence: diagnosis.confidence,
-                                size: 36,
-                              ),
+                              if (!diagnosis.isInconclusive)
+                                ConfidenceIndicator(
+                                  confidence: diagnosis.confidence,
+                                  size: 36,
+                                ),
                               if (diagnosis.isValidated)
                                 Container(
                                   margin: const EdgeInsets.only(left: 8),
