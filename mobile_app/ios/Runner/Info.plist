@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a leaf to check it for disease.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a leaf photo to check it for disease.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Tag scans with their location and show local weather.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
