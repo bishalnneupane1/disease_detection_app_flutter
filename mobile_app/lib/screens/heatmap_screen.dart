@@ -21,12 +21,9 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
-  }
-
-  void _loadData() {
-    final state = context.read<AppState>();
-    state.loadAllDiagnoses();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AppState>().loadAllDiagnoses();
+    });
   }
 
   @override
@@ -65,8 +62,8 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
             child: Consumer<AppState>(
               builder: (context, state, _) {
                 final diseases = state.allDiagnoses
+                    .where((d) => d.isDisease && !d.isDemo)
                     .map((d) => d.predictedDisease)
-                    .where((d) => d.toLowerCase() != 'healthy')
                     .toSet()
                     .toList();
 
@@ -105,6 +102,7 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
       builder: (context, state, _) {
         // Filter diagnoses with GPS data
         final diagnosesWithGps = state.allDiagnoses
+            .where((d) => d.isDisease && !d.isDemo)
             .where((d) => d.latitude != null && d.longitude != null)
             .where((d) =>
                 _selectedDisease == null ||

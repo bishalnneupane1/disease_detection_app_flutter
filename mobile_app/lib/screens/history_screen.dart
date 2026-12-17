@@ -78,7 +78,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildHistoryCard(DiagnosisResult diagnosis, int index) {
-    final isHealthy = diagnosis.predictedDisease.toLowerCase() == 'healthy';
+    final isHealthy = diagnosis.isHealthy;
 
     return Dismissible(
       key: Key(diagnosis.id),
@@ -156,7 +156,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        diagnosis.cropType,
+                        diagnosis.isDemo
+                            ? '${diagnosis.cropType} (demo result)'
+                            : diagnosis.cropType,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 8),

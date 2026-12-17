@@ -144,7 +144,7 @@ class AppState extends ChangeNotifier {
       }
 
       await loadRecentDiagnoses();
-      notifyListeners();
+      await loadAllDiagnoses();
     } catch (e) {
       _error = e.toString();
       notifyListeners();

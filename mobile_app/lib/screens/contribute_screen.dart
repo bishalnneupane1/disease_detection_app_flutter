@@ -15,6 +15,14 @@ class ContributeScreen extends StatefulWidget {
 
 class _ContributeScreenState extends State<ContributeScreen> {
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AppState>().loadAllDiagnoses();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -113,9 +121,8 @@ class _ContributeScreenState extends State<ContributeScreen> {
   Widget _buildStatistics() {
     return Consumer<AppState>(
       builder: (context, state, _) {
-        final totalScans = state.statistics.values.fold(0, (a, b) => a + b);
         final validatedCount =
-            state.allDiagnoses.where((d) => d.isValidated).length;
+            state.allDiagnoses.where((d) => d.isValidated && !d.isDemo).length;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,7 +138,7 @@ class _ContributeScreenState extends State<ContributeScreen> {
                   child: _buildStatCard(
                     icon: Icons.document_scanner,
                     label: 'Total Scans',
-                    value: totalScans.toString(),
+                    value: state.totalScans.toString(),
                     color: Colors.blue,
                   ),
                 ),
@@ -153,7 +160,7 @@ class _ContributeScreenState extends State<ContributeScreen> {
                   child: _buildStatCard(
                     icon: Icons.bug_report,
                     label: 'Diseases Found',
-                    value: state.statistics.keys.length.toString(),
+                    value: state.diseasesFound.toString(),
                     color: AppTheme.accentOrange,
                   ),
                 ),
@@ -163,7 +170,7 @@ class _ContributeScreenState extends State<ContributeScreen> {
                     icon: Icons.location_on,
                     label: 'GPS Tagged',
                     value: state.allDiagnoses
-                        .where((d) => d.latitude != null)
+                        .where((d) => d.latitude != null && !d.isDemo)
                         .length
                         .toString(),
                     color: Colors.purple,
@@ -268,8 +275,9 @@ class _ContributeScreenState extends State<ContributeScreen> {
   Widget _buildPendingValidations() {
     return Consumer<AppState>(
       builder: (context, state, _) {
-        final unvalidated =
-            state.allDiagnoses.where((d) => !d.isValidated).toList();
+        final unvalidated = state.allDiagnoses
+            .where((d) => !d.isValidated && !d.isDemo)
+            .toList();
 
         if (unvalidated.isEmpty) {
           return Container(
