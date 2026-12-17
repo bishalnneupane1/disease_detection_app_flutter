@@ -144,11 +144,15 @@ class WeatherService {
 
     // Temperature risk for specific diseases
     if (weather.temperature >= 15 && weather.temperature <= 25) {
-      // Optimal for Late Blight
       if (weather.humidity >= 75) {
         riskScore += 0.25;
-        riskFactors.add('Temperature and humidity favor Late Blight');
-        recommendations.add('Apply preventive copper fungicide');
+        if (_getsLateBlight(cropType)) {
+          riskFactors.add('Temperature and humidity favor Late Blight');
+          recommendations.add('Apply preventive copper fungicide');
+        } else {
+          riskFactors.add('Mild, humid weather favors fungal diseases');
+          recommendations.add('Check the leaves for spots every few days');
+        }
       }
     }
 
@@ -192,7 +196,8 @@ class WeatherService {
     }
 
     // Add crop-specific recommendations
-    _addCropSpecificRecommendations(cropType, weather, recommendations);
+    _addCropSpecificRecommendations(
+        cropType, weather, riskLevel, recommendations);
 
     return DiseaseRiskAssessment(
       riskScore: riskScore,
@@ -203,8 +208,11 @@ class WeatherService {
     );
   }
 
-  void _addCropSpecificRecommendations(
-      String crop, WeatherData weather, List<String> recommendations) {
+  bool _getsLateBlight(String crop) =>
+      const ['potato', 'tomato'].contains(crop.toLowerCase());
+
+  void _addCropSpecificRecommendations(String crop, WeatherData weather,
+      RiskLevel riskLevel, List<String> recommendations) {
     switch (crop.toLowerCase()) {
       case 'rice':
         if (weather.humidity > 85) {
@@ -215,8 +223,9 @@ class WeatherService {
       case 'potato':
       case 'tomato':
         if (weather.temperature < 20 && weather.humidity > 75) {
-          recommendations
-              .add('High Late Blight risk - spray fungicide preventively');
+          recommendations.add(riskLevel == RiskLevel.low
+              ? 'Check the leaves for Late Blight. Cool, humid air suits it'
+              : 'High Late Blight risk - spray fungicide preventively');
         }
         break;
       case 'maize':
