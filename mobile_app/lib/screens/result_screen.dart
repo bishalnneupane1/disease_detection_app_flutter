@@ -620,7 +620,7 @@ class _ResultScreenState extends State<ResultScreen> {
       final treatmentNames =
           state.currentTreatments.take(2).map((t) => t.name).toList();
 
-      await _voiceService.speakDiagnosisResult(
+      final spoken = await _voiceService.speakDiagnosisResult(
         disease: widget.diagnosis.predictedDisease,
         confidence: widget.diagnosis.confidence,
         crop: widget.diagnosis.cropType,
@@ -629,6 +629,13 @@ class _ResultScreenState extends State<ResultScreen> {
 
       if (mounted) {
         setState(() => _isSpeaking = false);
+        if (!spoken) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('The voice is not installed on this phone. Connect '
+                'to the internet, or install it in the text-to-speech '
+                'settings.'),
+          ));
+        }
       }
     }
   }
