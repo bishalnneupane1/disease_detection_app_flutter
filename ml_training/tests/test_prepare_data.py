@@ -1,9 +1,12 @@
+import itertools
 import json
+import random
 
 from PIL import Image
 
 from prepare_data import (
-    add_crop, add_test_only, center_square, leaf_group, prepare, split_by_group,
+    add_crop, add_test_only, center_square, is_copy, leaf_group, photo_hash, prepare,
+    split_by_group,
 )
 
 
@@ -66,7 +69,7 @@ def test_prepare_keeps_field_test_photos_out_of_training(tmp_path):
 
 def test_extra_crops_are_split_into_train_val_and_their_own_test_folder(tmp_path):
     for i in range(40):
-        _photo(tmp_path / "src" / "yellow rust" / f"{i}.jpg", color=(i * 5, 0, 0))
+        _noise(tmp_path / "src" / "yellow rust" / f"{i}.jpg", seed=i)
     out = tmp_path / "out"
     add_crop(tmp_path / "src", {"yellow rust": "Wheat___Yellow_rust"}, out,
              test_split="field_test_wheat", max_train=20, max_val=3)
@@ -84,3 +87,34 @@ def test_a_separate_source_can_be_used_only_for_testing(tmp_path):
     add_test_only(tmp_path / "bd", {"Tungro": "Rice___Tungro"}, out, "field_test_rice")
     assert len(list((out / "field_test_rice" / "Rice___Tungro").iterdir())) == 4
     assert not (out / "train_lab").exists()
+
+
+def _noise(path, seed, quality=95):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    grid = Image.new("L", (12, 12))
+    grid.putdata([random.Random(seed * 1000 + i).randrange(256) for i in range(144)])
+    grid.resize((240, 240), Image.BICUBIC).convert("RGB").save(path, "JPEG", quality=quality)
+
+
+def test_test_photos_that_are_copies_of_training_photos_are_dropped(tmp_path):
+    _noise(tmp_path / "train" / "a.jpg", seed=1)
+    _noise(tmp_path / "bd" / "Blast" / "copy_of_a.jpg", seed=1, quality=60)
+    _noise(tmp_path / "bd" / "Blast" / "new.jpg", seed=2)
+    out = tmp_path / "out"
+    counts = add_test_only(tmp_path / "bd", {"Blast": "Rice___Blast"}, out,
+                           "field_test_rice", known=tmp_path / "train")
+    assert counts == {"field_test_rice": 1}
+
+
+def test_copies_inside_one_dataset_stay_on_one_side_of_the_split(tmp_path):
+    for i in range(20):
+        _noise(tmp_path / "src" / "rust" / f"{i}.jpg", seed=i)
+        _noise(tmp_path / "src" / "rust" / f"{i}_copy.jpg", seed=i, quality=60)
+    out = tmp_path / "out"
+    add_crop(tmp_path / "src", {"rust": "Wheat___Yellow_rust"}, out,
+             test_split="field_test_wheat", max_train=100, max_val=100)
+    hashes = {split: {photo_hash(p) for p in (out / split).rglob("*.jpg")}
+              for split in ("train_lab", "val_lab", "field_test_wheat")}
+    for a, b in itertools.combinations(hashes.values(), 2):
+        assert a and b
+        assert all(not is_copy(x, b) for x in a)
