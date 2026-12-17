@@ -6,12 +6,18 @@ A research-oriented mobile AI system for detecting crop diseases from leaf image
 
 A research prototype for crop disease detection in Nepal. It has a Flutter app, a FastAPI backend and a training script for a MobileNetV2 image classifier.
 
+### Current Status
+
+No trained model is included in this repository. The diagnosis screen shows placeholder results: the disease name and confidence score do not come from the photo. Do not use them to diagnose crops or choose treatments.
+
+The training script is in `ml_training/`. The backend looks for a trained model at `backend/trained_models/crop_disease_model.h5` and returns random placeholder results if the file is missing. The app does not run a TFLite model yet.
+
 ### Key Features
 
-- **AI Disease Detection**: CNN-based model trained on PlantVillage dataset
+- **Disease Detection (in progress)**: training script for a MobileNetV2 model on the PlantVillage dataset
 - **Treatment Recommendations**: Scientifically validated treatments with citations from FAO, USDA, IRRI
 - **Research Dataset Building**: Builds the Nepal Agricultural Disease Dataset (NADD)
-- **Offline Support**: TFLite model for on-device inference
+- **Offline Support (planned)**: TFLite model for on-device inference
 - **GPS Tagging**: Geolocated disease data for research
 
 ## 📁 Project Structure
