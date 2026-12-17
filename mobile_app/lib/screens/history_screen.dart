@@ -138,9 +138,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             height: 8,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: isHealthy
-                                  ? AppTheme.successGreen
-                                  : AppTheme.warningRed,
+                              color: diagnosis.isInconclusive
+                                  ? Colors.blueGrey
+                                  : isHealthy
+                                      ? AppTheme.successGreen
+                                      : AppTheme.warningRed,
                             ),
                           ),
                           const SizedBox(width: 8),
