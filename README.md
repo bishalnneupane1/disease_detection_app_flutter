@@ -16,7 +16,7 @@ The training script is in `ml_training/`. The backend looks for a trained model 
 
 - **Disease Detection (in progress)**: training script for a MobileNetV2 model on the PlantVillage dataset
 - **Treatment Recommendations**: Scientifically validated treatments with citations from FAO, USDA, IRRI
-- **Research Dataset Building**: Builds the Nepal Agricultural Disease Dataset (NADD)
+- **Research Dataset Building (planned)**: designed to help build a Nepal Agricultural Disease Dataset (NADD); no field data has been collected yet
 - **Offline Support (planned)**: TFLite model for on-device inference
 - **GPS Tagging**: Geolocated disease data for research
 
@@ -27,7 +27,7 @@ detection_android_app/
 ├── mobile_app/          # Flutter mobile application
 ├── backend/             # FastAPI Python backend
 ├── ml_training/         # ML training pipeline
-└── research_data/       # NADD dataset exports
+└── research_data/       # NADD dataset exports (no data yet)
 ```
 
 ## 🚀 Quick Start
@@ -68,11 +68,11 @@ python scripts/train_model.py
 | Diagnosis Result | Disease prediction with treatments |
 | Disease History | Past diagnoses timeline |
 | Disease Library | Encyclopedia of diseases |
-| Research Contribution | Validate data for NADD |
+| Research Contribution | Validate data for the planned NADD |
 
-## 🔬 Research Output
+## 🔬 Planned Research Output
 
-This system generates:
+None of this exists yet. The project aims to produce:
 
 1. **Nepal Agricultural Disease Dataset (NADD)**
    - Geotagged crop disease images
