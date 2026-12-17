@@ -16,6 +16,7 @@ from PIL import Image, ImageOps
 
 PHOTO_SIZE = 256
 PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png"}
+COPY_DISTANCE = 24  # of 256 bits; re-saved copies of a photo differ by less
 
 # PlantDoc folder -> PlantVillage class
 FIELD_CLASSES = {
@@ -79,8 +80,46 @@ def center_square(photo: Image.Image, size: int) -> Image.Image:
     return ImageOps.fit(photo, (size, size), Image.BILINEAR)
 
 
+def photo_hash(path: Path) -> int:
+    """Fingerprint a photo so that resized or re-saved copies can be found."""
+    with Image.open(path) as image:
+        photo = center_square(ImageOps.exif_transpose(image).convert("L"), PHOTO_SIZE)
+    pixels = list(photo.resize((17, 16), Image.BILINEAR).getdata())
+    bits = 0
+    for row in range(16):
+        for column in range(16):
+            at = row * 17 + column
+            bits = bits << 1 | (pixels[at + 1] > pixels[at])
+    return bits
+
+
+def is_copy(fingerprint: int, others) -> bool:
+    return any(bin(fingerprint ^ other).count("1") <= COPY_DISTANCE for other in others)
+
+
+def group_copies(photos) -> list:
+    """Return (photo, group) pairs where copies of one photo share a group."""
+    groups = []  # fingerprints seen in each group
+    items = []
+    for photo in photos:
+        fingerprint = photo_hash(photo)
+        for number, members in enumerate(groups):
+            if is_copy(fingerprint, members):
+                members.append(fingerprint)
+                break
+        else:
+            number = len(groups)
+            groups.append([fingerprint])
+        items.append((photo, number))
+    return items
+
+
 def _photos(folder: Path):
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in PHOTO_SUFFIXES)
+
+
+def _photos_below(folder: Path):
+    return sorted(p for p in Path(folder).rglob("*") if p.suffix.lower() in PHOTO_SUFFIXES)
 
 
 def _write(photos, folder: Path) -> int:
@@ -130,11 +169,11 @@ def add_crop(source: Path, classes: dict, out: Path, test_split: str,
     """Split one extra dataset into training, validation and its own test folder."""
     counts = defaultdict(int)
     for folder_name, class_name in classes.items():
-        photos = _photos(Path(source) / folder_name)
-        random.Random(seed).shuffle(photos)
-        held_out = round(len(photos) * 0.15)
-        test, val, train = (
-            photos[:held_out], photos[held_out:2 * held_out], photos[2 * held_out:]
+        items = group_copies(_photos(Path(source) / folder_name))
+        rest, test = split_by_group(items, val_fraction=0.15, seed=seed)
+        groups = dict(items)
+        train, val = split_by_group(
+            [(photo, groups[photo]) for photo in rest], val_fraction=0.15 / 0.85, seed=seed
         )
         counts["train_lab"] += _write(train[:max_train], out / "train_lab" / class_name)
         counts["val_lab"] += _write(val[:max_val], out / "val_lab" / class_name)
@@ -142,12 +181,19 @@ def add_crop(source: Path, classes: dict, out: Path, test_split: str,
     return dict(counts)
 
 
-def add_test_only(source: Path, classes: dict, out: Path, test_split: str) -> dict:
-    """Use a dataset from another place only to score the model."""
-    written = sum(
-        _write(_photos(Path(source) / folder_name), out / test_split / class_name)
-        for folder_name, class_name in classes.items()
-    )
+def add_test_only(source: Path, classes: dict, out: Path, test_split: str,
+                  known: Path = None) -> dict:
+    """Use a dataset from another place only to score the model.
+
+    Public datasets copy photos from each other. Photos that are also in the
+    `known` folder are left out, because the model may have trained on them.
+    """
+    seen = [photo_hash(p) for p in _photos_below(known)] if known else []
+    written = 0
+    for folder_name, class_name in classes.items():
+        photos = [p for p in _photos(Path(source) / folder_name)
+                  if not is_copy(photo_hash(p), seen)]
+        written += _write(photos, out / test_split / class_name)
     return {test_split: written}
 
 
