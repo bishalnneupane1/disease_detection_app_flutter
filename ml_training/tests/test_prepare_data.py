@@ -2,7 +2,9 @@ import json
 
 from PIL import Image
 
-from prepare_data import center_square, leaf_group, prepare, split_by_group
+from prepare_data import (
+    add_crop, add_test_only, center_square, leaf_group, prepare, split_by_group,
+)
 
 
 def _photo(path, size=(60, 40), color=(40, 160, 40)):
@@ -60,3 +62,25 @@ def test_prepare_keeps_field_test_photos_out_of_training(tmp_path):
         for photo in photos:
             red, green, _ = Image.open(photo).getpixel((128, 128))
             assert green > red, f"the red test photo leaked into {split}"
+
+
+def test_extra_crops_are_split_into_train_val_and_their_own_test_folder(tmp_path):
+    for i in range(40):
+        _photo(tmp_path / "src" / "yellow rust" / f"{i}.jpg", color=(i * 5, 0, 0))
+    out = tmp_path / "out"
+    add_crop(tmp_path / "src", {"yellow rust": "Wheat___Yellow_rust"}, out,
+             test_split="field_test_wheat", max_train=20, max_val=3)
+
+    def count(split):
+        return len(list((out / split / "Wheat___Yellow_rust").glob("*.jpg")))
+
+    assert (count("train_lab"), count("val_lab"), count("field_test_wheat")) == (20, 3, 6)
+
+
+def test_a_separate_source_can_be_used_only_for_testing(tmp_path):
+    for i in range(4):
+        _photo(tmp_path / "bd" / "Tungro" / f"{i}.jpg")
+    out = tmp_path / "out"
+    add_test_only(tmp_path / "bd", {"Tungro": "Rice___Tungro"}, out, "field_test_rice")
+    assert len(list((out / "field_test_rice" / "Rice___Tungro").iterdir())) == 4
+    assert not (out / "train_lab").exists()

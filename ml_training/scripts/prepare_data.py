@@ -125,6 +125,32 @@ def prepare(lab: Path, leaf_map_path: Path, field: Path, out: Path,
     return dict(counts)
 
 
+def add_crop(source: Path, classes: dict, out: Path, test_split: str,
+             max_train: int, max_val: int, seed: int = 7) -> dict:
+    """Split one extra dataset into training, validation and its own test folder."""
+    counts = defaultdict(int)
+    for folder_name, class_name in classes.items():
+        photos = _photos(Path(source) / folder_name)
+        random.Random(seed).shuffle(photos)
+        held_out = round(len(photos) * 0.15)
+        test, val, train = (
+            photos[:held_out], photos[held_out:2 * held_out], photos[2 * held_out:]
+        )
+        counts["train_lab"] += _write(train[:max_train], out / "train_lab" / class_name)
+        counts["val_lab"] += _write(val[:max_val], out / "val_lab" / class_name)
+        counts[test_split] += _write(test, out / test_split / class_name)
+    return dict(counts)
+
+
+def add_test_only(source: Path, classes: dict, out: Path, test_split: str) -> dict:
+    """Use a dataset from another place only to score the model."""
+    written = sum(
+        _write(_photos(Path(source) / folder_name), out / test_split / class_name)
+        for folder_name, class_name in classes.items()
+    )
+    return {test_split: written}
+
+
 def main():
     data = Path(__file__).resolve().parents[1] / "datasets"
     parser = argparse.ArgumentParser(description=__doc__)
