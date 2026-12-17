@@ -1,5 +1,6 @@
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter/foundation.dart';
+import '../models/models.dart';
 
 /// Service for text-to-speech functionality in Nepali and English
 class VoiceService {
@@ -45,6 +46,7 @@ class VoiceService {
 
     try {
       await _flutterTts.setSharedInstance(true);
+      await _flutterTts.awaitSpeakCompletion(true);
 
       // Check available languages
       List<dynamic> languages = await _flutterTts.getLanguages;
@@ -104,6 +106,8 @@ class VoiceService {
 
       if (disease.toLowerCase() == 'healthy') {
         text = 'तपाईंको $nepaliCrop स्वस्थ छ। कुनै रोग पाइएन।';
+      } else if (disease == DiagnosisResult.inconclusiveLabel) {
+        text = 'फोटोबाट रोग पक्का गर्न सकिएन। कृपया अर्को फोटो खिच्नुहोस्।';
       } else {
         text = '$nepaliCrop मा $nepaliDisease पाइयो। '
             'विश्वास स्तर $confidencePercent प्रतिशत।';
@@ -116,6 +120,8 @@ class VoiceService {
       // English fallback
       if (disease.toLowerCase() == 'healthy') {
         text = 'Your $crop plant is healthy. No disease detected.';
+      } else if (disease == DiagnosisResult.inconclusiveLabel) {
+        text = 'The photo did not give a clear result. Please take another.';
       } else {
         text = '$disease detected in $crop. '
             'Confidence level is $confidencePercent percent.';
