@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Weather forecast and map tiles. Debug builds get this from the debug manifest. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- GPS tagging of scans, and local weather. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+
     <application
         android:label="crop_disease_detector"
         android:name="${applicationName}"
@@ -41,5 +48,10 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Lets flutter_tts find the speech engine on Android 11 and newer. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+
     </queries>
 </manifest>
