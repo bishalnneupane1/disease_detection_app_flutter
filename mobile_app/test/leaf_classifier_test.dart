@@ -14,7 +14,8 @@ const labels = [
 void main() {
   group('interpretScores', () {
     test('uses the names shown in the disease library', () {
-      final result = interpretScores([0, 1, 0, 0, 0, 0], labels);
+      const maize = [...labels, 'Corn_(maize)___healthy'];
+      final result = interpretScores([0, 1, 0, 0, 0, 0, 0], maize);
       expect(result.crop, 'Maize');
       expect(result.disease, 'Maize Rust');
       expect(result.confidence, closeTo(1, 1e-9));
@@ -48,6 +49,13 @@ void main() {
       expect(result.isConclusive, isFalse);
     });
 
+    test('is inconclusive for a crop with only one class to choose from', () {
+      const squash = [...labels, 'Squash___Powdery_mildew'];
+      final result = interpretScores([0, 0, 0, 0, 0, 0, 1], squash);
+      expect(result.crop, 'Squash');
+      expect(result.isConclusive, isFalse);
+    });
+
     test('rejects a crop the model was not trained on', () {
       expect(() => interpretScores([1, 0, 0, 0, 0, 0], labels, crop: 'Rice'),
           throwsArgumentError);
@@ -70,7 +78,9 @@ void main() {
   });
 
   test('photoToInput rejects a file that is not a photo', () {
-    expect(() => photoToInput(img.encodePng(img.Image(width: 1, height: 1)).sublist(0, 4), 10),
+    expect(
+        () => photoToInput(
+            img.encodePng(img.Image(width: 1, height: 1)).sublist(0, 4), 10),
         throwsFormatException);
   });
 }

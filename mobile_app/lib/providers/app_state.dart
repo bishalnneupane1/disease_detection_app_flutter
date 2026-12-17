@@ -4,8 +4,17 @@ import '../models/models.dart';
 import '../services/services.dart';
 
 class AppState extends ChangeNotifier {
-  final DatabaseService _dbService = DatabaseService();
-  final LocationService _locationService = LocationService();
+  AppState({
+    DatabaseService? database,
+    LocationService? location,
+    LeafClassifier? classifier,
+  })  : _dbService = database ?? DatabaseService(),
+        _locationService = location ?? LocationService(),
+        _classifier = classifier ?? LeafClassifier();
+
+  final DatabaseService _dbService;
+  final LocationService _locationService;
+  final LeafClassifier _classifier;
   final TreatmentService _treatmentService = TreatmentService();
 
   // State
@@ -15,8 +24,6 @@ class AppState extends ChangeNotifier {
   List<Treatment> _currentTreatments = [];
   bool _isLoading = false;
   String? _error;
-  String _selectedCrop = 'Tomato';
-  bool _autoDetectCrop = false;
   Map<String, int> _statistics = {};
 
   // Getters
@@ -26,9 +33,13 @@ class AppState extends ChangeNotifier {
   List<Treatment> get currentTreatments => _currentTreatments;
   bool get isLoading => _isLoading;
   String? get error => _error;
-  String get selectedCrop => _selectedCrop;
-  bool get autoDetectCrop => _autoDetectCrop;
   Map<String, int> get statistics => _statistics;
+  int get totalScans => _statistics.values.fold(0, (a, b) => a + b);
+  int get diseasesFound => _statistics.keys
+      .where((name) =>
+          name.toLowerCase() != 'healthy' &&
+          name != DiagnosisResult.inconclusiveLabel)
+      .length;
 
   // Initialize
   Future<void> initialize() async {
@@ -74,65 +85,36 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Set selected crop
-  void setSelectedCrop(String crop) {
-    _selectedCrop = crop;
-    notifyListeners();
-  }
-
-  // Set auto-detect crop mode
-  void setAutoDetectCrop(bool autoDetect) {
-    _autoDetectCrop = autoDetect;
-    notifyListeners();
-  }
-
-  // Perform diagnosis (mock for now, will integrate TFLite later)
-  Future<DiagnosisResult?> diagnoseImage(File imageFile) async {
+  // Classify a leaf photo on the device. Pass no crop to detect it.
+  Future<DiagnosisResult?> diagnoseImage(File imageFile, {String? crop}) async {
     try {
       _isLoading = true;
       _error = null;
       notifyListeners();
 
-      // Get location
+      final prediction =
+          await _classifier.classify(await imageFile.readAsBytes(), crop: crop);
       final position = await _locationService.getCurrentPosition();
-
-      // Save image locally
       final savedPath = await _dbService.saveImage(imageFile);
 
-      // Mock prediction (will be replaced with TFLite inference)
-      final mockDiseases = [
-        'Late Blight',
-        'Powdery Mildew',
-        'Bacterial Wilt',
-        'Healthy',
-        'Early Blight',
-        'Leaf Mold',
-      ];
-      final mockDisease =
-          mockDiseases[DateTime.now().second % mockDiseases.length];
-      final mockConfidence = 0.75 + (DateTime.now().millisecond % 250) / 1000;
-
-      // Create diagnosis result
       final result = DiagnosisResult(
         imagePath: savedPath,
-        predictedDisease: mockDisease,
-        confidence: mockConfidence,
-        cropType: _selectedCrop,
+        predictedDisease: prediction.isConclusive
+            ? prediction.disease
+            : DiagnosisResult.inconclusiveLabel,
+        confidence: prediction.confidence,
+        cropType: prediction.crop,
         latitude: position?.latitude,
         longitude: position?.longitude,
       );
 
-      // Save to database
       await _dbService.saveDiagnosis(result);
-
-      // Set current diagnosis
       _currentDiagnosis = result;
+      _currentTreatments = result.isDisease
+          ? await _treatmentService
+              .getTreatmentsForDisease(result.predictedDisease)
+          : [];
 
-      // Load treatments
-      _currentTreatments =
-          await _treatmentService.getTreatmentsForDisease(mockDisease);
-
-      // Refresh recent diagnoses
       await loadRecentDiagnoses();
       await loadStatistics();
 
@@ -198,11 +180,6 @@ class AppState extends ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
-  }
-
-  // Get total diagnoses count
-  Future<int> getTotalDiagnoses() async {
-    return await _dbService.getTotalDiagnoses();
   }
 
   // Delete diagnosis

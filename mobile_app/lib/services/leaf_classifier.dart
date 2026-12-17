@@ -47,8 +47,7 @@ class LeafClassifier {
     await (_loading ??= _load());
     final model = _model;
     final labelCount = _labels.length;
-    final scores =
-        await Isolate.run(() => _runModel(model, photo, labelCount));
+    final scores = await Isolate.run(() => _runModel(model, photo, labelCount));
     return interpretScores(scores, _labels, crop: crop);
   }
 }
@@ -114,18 +113,25 @@ LeafPrediction interpretScores(
       if (crop == null || _cropOf(labels[i]) == crop) i,
   ];
   if (candidates.isEmpty) {
-    throw ArgumentError.value(crop, 'crop', 'The model does not know this crop');
+    throw ArgumentError.value(
+        crop, 'crop', 'The model does not know this crop');
   }
 
   final best = candidates.reduce((a, b) => scores[a] >= scores[b] ? a : b);
   final cropScore = candidates.fold(0.0, (sum, i) => sum + scores[i]);
   final confidence = scores[best] / math.max(cropScore, 1e-9);
 
+  // With one class there is nothing to compare, so the answer means nothing.
+  final bestCrop = _cropOf(labels[best]);
+  final hasAlternatives =
+      labels.where((label) => _cropOf(label) == bestCrop).length > 1;
+
   return LeafPrediction(
-    crop: _cropOf(labels[best]),
+    crop: bestCrop,
     disease: _diseaseOf(labels[best]),
     confidence: confidence,
-    isConclusive: confidence >= AppConfig.confidenceThreshold &&
+    isConclusive: hasAlternatives &&
+        confidence >= AppConfig.confidenceThreshold &&
         cropScore >= AppConfig.minimumCropScore,
   );
 }

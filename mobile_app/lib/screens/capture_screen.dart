@@ -125,7 +125,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 Switch(
                   value: _autoDetectCrop,
                   onChanged: (value) => setState(() => _autoDetectCrop = value),
-                  activeColor: AppTheme.primaryGreen,
+                  activeThumbColor: AppTheme.primaryGreen,
                 ),
               ],
             ),
@@ -146,7 +146,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'AI will automatically identify the crop/fruit type from the image',
+                    'The app will identify the crop from the photo. Choosing it yourself is more accurate.',
                     style: TextStyle(color: Colors.blue[700], fontSize: 13),
                   ),
                 ),
@@ -158,7 +158,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: AppConfig.supportedCrops.map((crop) {
+            children: AppConfig.diagnosableCrops.map((crop) {
               final isSelected = crop == _selectedCrop;
               return FilterChip(
                 label: Text(crop),
@@ -172,6 +172,12 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
               );
             }).toList(),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Rice, wheat and other crops cannot be diagnosed from a photo yet. '
+            'See the Disease Library for them.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ],
@@ -332,13 +338,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
     final state = context.read<AppState>();
 
-    // Set crop - if auto-detect is on, we'll let the AI identify it
-    state.setSelectedCrop(_autoDetectCrop ? 'Auto' : _selectedCrop);
-    state.setAutoDetectCrop(_autoDetectCrop);
+    final result = await state.diagnoseImage(
+      _selectedImage!,
+      crop: _autoDetectCrop ? null : _selectedCrop,
+    );
+    if (!mounted) return;
 
-    final result = await state.diagnoseImage(_selectedImage!);
-
-    if (result != null && mounted) {
+    if (result == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This photo could not be checked. Try another photo.'),
+        ),
+      );
+    } else {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(

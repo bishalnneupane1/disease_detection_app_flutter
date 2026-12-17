@@ -32,6 +32,19 @@ class AppConfig {
     'Banana',
   ];
 
+  /// Crops the model knows in both healthy and diseased form.
+  static const List<String> diagnosableCrops = [
+    'Tomato',
+    'Potato',
+    'Maize',
+    'Apple',
+    'Grape',
+    'Pepper',
+    'Peach',
+    'Cherry',
+    'Strawberry',
+  ];
+
   // Dataset Collection Settings
   static const bool enableDataCollection = true;
   static const String datasetName = 'Nepal Agricultural Disease Dataset (NADD)';
