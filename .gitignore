@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Training data and outputs (large, downloaded or generated)
+ml_training/datasets/
+ml_training/exports/
+backend/trained_models/
+
+# Local databases and collected field data
+research_data/
+backend/research_data/
+
+# Secrets: never commit these, the repository is public
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+*.pem
+*.p12
+google-services.json
+GoogleService-Info.plist
