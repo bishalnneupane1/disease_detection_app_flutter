@@ -1,9 +1,9 @@
 """Disease prediction service using TensorFlow/TFLite model."""
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 import io
 import os
-from typing import Dict, Any
+from typing import Any, Dict, List
 import logging
 
 logger = logging.getLogger(__name__)
@@ -51,6 +51,28 @@ DISEASE_CLASSES = [
 ]
 
 
+# Crop names used by the app -> PlantVillage class prefix
+CROP_PREFIXES = {
+    "Cherry": "Cherry_(including_sour)",
+    "Citrus": "Orange",
+    "Corn": "Corn_(maize)",
+    "Maize": "Corn_(maize)",
+    "Pepper": "Pepper,_bell",
+}
+
+
+class ModelUnavailableError(Exception):
+    """No trained model is installed."""
+
+
+class UnknownCropError(ValueError):
+    """The model was not trained on this crop."""
+
+
+class InvalidPhotoError(ValueError):
+    """The uploaded file could not be read as a photo."""
+
+
 class PredictionService:
     """Service for disease prediction using ML model."""
     
@@ -71,7 +93,7 @@ class PredictionService:
                 self.model = tf.keras.models.load_model(self.model_path)
                 logger.info("Model loaded successfully")
             else:
-                logger.warning(f"Model not found at {self.model_path}. Using mock predictions.")
+                logger.warning(f"Model not found at {self.model_path}. Predictions are unavailable.")
                 self.model = None
         except Exception as e:
             logger.error(f"Error loading model: {e}")
@@ -79,15 +101,14 @@ class PredictionService:
     
     def _preprocess_image(self, image_data: bytes) -> np.ndarray:
         """Preprocess image for model input."""
-        # Load image
-        image = Image.open(io.BytesIO(image_data))
+        try:
+            image = Image.open(io.BytesIO(image_data))
+            image = ImageOps.exif_transpose(image).convert('RGB')
+        except (OSError, Image.DecompressionBombError) as error:
+            raise InvalidPhotoError("This file could not be read as a photo") from error
         
-        # Convert to RGB if necessary
-        if image.mode != 'RGB':
-            image = image.convert('RGB')
-        
-        # Resize
-        image = image.resize(self.input_size)
+        # Crop the middle square, as in training and in the app
+        image = ImageOps.fit(image, self.input_size, Image.BILINEAR)
         
         # Convert to array and normalize
         img_array = np.array(image) / 255.0
@@ -106,6 +127,17 @@ class PredictionService:
             return disease.title()
         return raw_name.replace("_", " ").title()
     
+    def _class_indices(self, crop_type: str) -> List[int]:
+        """Indices of the classes that belong to a crop."""
+        prefix = CROP_PREFIXES.get(crop_type, crop_type)
+        indices = [
+            i for i, name in enumerate(DISEASE_CLASSES)
+            if name.split("___")[0] == prefix
+        ]
+        if not indices:
+            raise UnknownCropError(f"The model does not know the crop '{crop_type}'")
+        return indices
+    
     async def predict(self, image_data: bytes, crop_type: str) -> Dict[str, Any]:
         """
         Predict disease from image data.
@@ -118,67 +150,19 @@ class PredictionService:
             Dictionary with prediction results
         """
         if self.model is None:
-            # Return mock prediction when model is not available
-            return self._mock_prediction(crop_type)
+            raise ModelUnavailableError("No trained model is installed on this server")
         
-        try:
-            # Preprocess image
-            processed_image = self._preprocess_image(image_data)
-            
-            # Get prediction
-            predictions = self.model.predict(processed_image, verbose=0)
-            
-            # Get top predictions
-            top_indices = np.argsort(predictions[0])[-5:][::-1]
-            
-            top_predictions = []
-            for idx in top_indices:
-                disease_name = self._format_disease_name(DISEASE_CLASSES[idx])
-                confidence = float(predictions[0][idx])
-                top_predictions.append({
-                    "disease": disease_name,
-                    "confidence": confidence
-                })
-            
-            # Best prediction
-            best_idx = top_indices[0]
-            best_disease = self._format_disease_name(DISEASE_CLASSES[best_idx])
-            best_confidence = float(predictions[0][best_idx])
-            
-            return {
-                "disease": best_disease,
-                "confidence": best_confidence,
-                "top_predictions": top_predictions
+        indices = self._class_indices(crop_type)
+        scores = self.model.predict(self._preprocess_image(image_data), verbose=0)[0]
+        
+        # Share of the score within the chosen crop
+        total = max(float(sum(scores[i] for i in indices)), 1e-9)
+        ranked = sorted(indices, key=lambda i: scores[i], reverse=True)[:5]
+        top_predictions = [
+            {
+                "disease": self._format_disease_name(DISEASE_CLASSES[i]),
+                "confidence": float(scores[i]) / total,
             }
-            
-        except Exception as e:
-            logger.error(f"Prediction error: {e}")
-            return self._mock_prediction(crop_type)
-    
-    def _mock_prediction(self, crop_type: str) -> Dict[str, Any]:
-        """Generate mock prediction for testing without model."""
-        import random
-        
-        # Filter diseases by crop type
-        crop_diseases = {
-            "Tomato": ["Late Blight", "Early Blight", "Leaf Mold", "Bacterial Spot", "Healthy"],
-            "Potato": ["Late Blight", "Early Blight", "Healthy"],
-            "Apple": ["Apple Scab", "Black Rot", "Cedar Apple Rust", "Healthy"],
-            "Corn": ["Common Rust", "Northern Leaf Blight", "Gray Leaf Spot", "Healthy"],
-            "Grape": ["Black Rot", "Esca", "Leaf Blight", "Healthy"],
-            "Rice": ["Rice Blast", "Brown Spot", "Bacterial Leaf Blight", "Healthy"],
-            "Maize": ["Maize Rust", "Northern Corn Leaf Blight", "Healthy"],
-        }
-        
-        diseases = crop_diseases.get(crop_type, ["Unknown Disease", "Healthy"])
-        selected_disease = random.choice(diseases)
-        confidence = random.uniform(0.75, 0.95)
-        
-        return {
-            "disease": selected_disease,
-            "confidence": confidence,
-            "top_predictions": [
-                {"disease": selected_disease, "confidence": confidence},
-                {"disease": "Healthy", "confidence": 1 - confidence},
-            ]
-        }
+            for i in ranked
+        ]
+        return {**top_predictions[0], "top_predictions": top_predictions}

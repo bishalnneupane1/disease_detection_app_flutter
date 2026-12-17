@@ -13,7 +13,12 @@ from app.models.schemas import (
     DatasetSubmission,
     DatasetSubmissionResponse,
 )
-from app.services.prediction_service import PredictionService
+from app.services.prediction_service import (
+    InvalidPhotoError,
+    ModelUnavailableError,
+    PredictionService,
+    UnknownCropError,
+)
 from app.services.treatment_service import TreatmentService
 from app.services.dataset_service import DatasetService
 
@@ -63,8 +68,12 @@ async def predict_disease(
             timestamp=datetime.utcnow().isoformat(),
             top_predictions=result.get("top_predictions", []),
         )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except InvalidPhotoError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except UnknownCropError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except ModelUnavailableError as e:
+        raise HTTPException(status_code=503, detail=str(e))
 
 
 @router.get("/treatments/{disease_name}", response_model=List[TreatmentResponse])

@@ -40,7 +40,8 @@ class DatasetService:
                 environmental_metadata=json.dumps(submission.environmental_metadata) if submission.environmental_metadata else None
             )
             
-            db.add(db_submission)
+            # The app sends a scan again when its label is corrected
+            db.merge(db_submission)
             db.commit()
             
             return {"id": submission.id, "status": "saved"}
