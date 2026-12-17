@@ -7,10 +7,15 @@ class AppConfig {
   static const Duration apiTimeout = Duration(seconds: 30);
 
   // ML Model Configuration
-  static const String modelFileName = 'crop_disease_model.tflite';
-  static const String labelsFileName = 'disease_labels.txt';
+  static const String modelAsset =
+      'assets/models/crop_disease_model.tflite';
+  static const String labelsAsset = 'assets/models/disease_labels.txt';
   static const int inputImageSize = 224;
-  static const double confidenceThreshold = 0.7;
+  /// Below this, the app says it is not sure instead of naming a disease.
+  static const double confidenceThreshold = 0.6;
+
+  /// Share of the model's score the chosen crop needs for a result to count.
+  static const double minimumCropScore = 0.2;
 
   // Supported Crops
   static const List<String> supportedCrops = [
