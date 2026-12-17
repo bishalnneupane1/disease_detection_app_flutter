@@ -63,6 +63,7 @@ void main() {
       (tester) async {
     await show(tester, result(DiagnosisResult.inconclusiveLabel));
     expect(find.text('Not sure'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
     expect(find.textContaining('Take another photo'), findsOneWidget);
     expect(find.text('Treatment Recommendations'), findsNothing);
   });

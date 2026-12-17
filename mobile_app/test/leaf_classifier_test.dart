@@ -75,7 +75,8 @@ void main() {
     });
 
     test('rejects a crop the model was not trained on', () {
-      expect(() => interpretScores([1, 0, 0, 0, 0, 0], labels, crop: 'Cucumber'),
+      expect(
+          () => interpretScores([1, 0, 0, 0, 0, 0], labels, crop: 'Cucumber'),
           throwsArgumentError);
     });
   });
@@ -92,6 +93,20 @@ void main() {
     for (var i = 0; i < input.length; i += 3) {
       expect(input[i], closeTo(1, 0.01));
       expect(input[i + 1], closeTo(0, 0.01));
+    }
+  });
+
+  test('photoToInput blends fine detail instead of picking single pixels', () {
+    final photo = img.Image(width: 400, height: 400);
+    for (final pixel in photo) {
+      final value = (pixel.x + pixel.y).isEven ? 255 : 0;
+      pixel.setRgb(value, value, value);
+    }
+
+    final input = photoToInput(img.encodePng(photo), 224);
+
+    for (final value in input) {
+      expect(value, closeTo(0.5, 0.15));
     }
   });
 
