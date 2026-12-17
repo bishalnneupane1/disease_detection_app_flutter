@@ -62,6 +62,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   _buildFeatures(),
                   const SizedBox(height: 24),
                   _buildRecentDiagnoses(),
+                  const SizedBox(height: 24),
+                  const DeveloperCard(),
                   const SizedBox(height: 100),
                 ],
               ),
