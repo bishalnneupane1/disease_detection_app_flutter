@@ -1,65 +1,58 @@
-# ML Training for Crop Disease Detection
+# Model training
 
-This directory contains the machine learning pipeline for training crop disease detection models.
+Trains the crop disease classifier and exports it for the app and the backend.
+
+## Data
+
+| Dataset | Photos | Use | License |
+|---------|--------|-----|---------|
+| [PlantVillage](https://github.com/spMohanty/PlantVillage-Dataset) | 54,305 single leaves on plain backgrounds, 38 classes | Training and validation | CC BY-SA 3.0 |
+| [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset) | 2,578 photos taken in real conditions, 28 classes | Training, validation and the final test | CC BY 4.0 |
+
+A model trained only on PlantVillage learns the plain backgrounds and does poorly on real photos. PlantDoc is mixed in for that reason, and its test photos are kept out of training so they can show how the model does in the field.
 
 ## Setup
 
-1. Install dependencies:
+Use Python 3.9, 3.10 or 3.11.
+
 ```bash
+cd ml_training
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-2. Download the PlantVillage dataset:
-   - Download from: https://www.kaggle.com/datasets/emmarex/plantdisease
-   - Extract to: `./datasets/PlantVillage/`
-   - The folder structure should be:
-   ```
-   datasets/PlantVillage/
-   ├── Apple___Apple_scab/
-   ├── Apple___Black_rot/
-   ├── ...
-   └── Tomato___healthy/
-   ```
+Download the photos. The first dataset is about 1 GB and needs Git.
 
-## Training
-
-Run the training script:
 ```bash
+mkdir datasets
+cd datasets
+git clone --depth 1 --filter=blob:none --sparse https://github.com/spMohanty/PlantVillage-Dataset.git source
+git -C source sparse-checkout set raw/color
+```
+
+Then download PlantDoc as a ZIP from GitHub and extract it to `datasets/PlantDoc-Dataset-master/`. Some of its file names contain characters that Windows does not allow. If your unzip tool stops on them, rename those files.
+
+## Train
+
+```bash
+python scripts/prepare_data.py
 python scripts/train_model.py
 ```
 
-This will:
-1. Load and preprocess the PlantVillage dataset
-2. Train a MobileNetV2-based model with transfer learning
-3. Fine-tune the top layers
-4. Save the model in both Keras (.h5) and TFLite (.tflite) formats
+`prepare_data.py` crops and resizes the photos into `datasets/prepared/`. PlantVillage has several photos of each leaf, so it splits them by leaf. The same leaf is never in both training and validation.
 
-## Model Architecture
+`train_model.py` trains a MobileNetV2 that was pretrained on ImageNet. It first trains a new classifier, then fine-tunes the upper layers. It writes these files to `backend/trained_models/`:
 
-- **Base Model**: MobileNetV2 (pretrained on ImageNet)
-- **Input Size**: 224x224 RGB
-- **Output**: 38 disease classes (softmax)
-- **Training**: Transfer learning + fine-tuning
+- `crop_disease_model.h5` for the backend
+- `crop_disease_model.tflite` for the app
+- `disease_labels.txt`, one class per line
+- `metrics.json` with the scores
 
-## Outputs
+To use a new model in the app, copy the `.tflite` and labels files to `mobile_app/assets/models/`.
 
-After training, the following files will be generated in `../backend/trained_models/`:
-- `crop_disease_model.h5` - Keras model for backend
-- `crop_disease_model.tflite` - TFLite model for mobile app
-- `disease_labels.txt` - Class labels mapping
-- `training_history.png` - Training/validation curves
+## Test
 
-## Dataset Information
-
-**PlantVillage Dataset**:
-- 54,305 images of healthy and diseased plant leaves
-- 38 classes covering 14 crop species
-- 14 diseases categorized by crop type
-
-## Extending to Nepal Crops
-
-To add local Nepal crops:
-1. Collect leaf images of Rice, Maize, etc.
-2. Create new class folders in `datasets/`
-3. Re-train the model with the expanded dataset
-4. This builds the Nepal Agricultural Disease Dataset (NADD)
+```bash
+python -m pytest
+```
