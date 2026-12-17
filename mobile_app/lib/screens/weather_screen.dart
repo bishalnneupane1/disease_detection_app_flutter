@@ -179,17 +179,19 @@ class _WeatherScreenState extends State<WeatherScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
+              Expanded(
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       Text(
                         'Current Weather',
                         style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.8)),
                       ),
-                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
@@ -219,7 +221,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                     style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
                 ],
-              ),
+              )),
               Text(
                 _weatherData!.weatherIcon,
                 style: const TextStyle(fontSize: 64),
