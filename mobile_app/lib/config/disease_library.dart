@@ -68,6 +68,46 @@ final Map<String, List<Map<String, dynamic>>> diseaseLibrary = {
       ],
       'severity': 0.85,
     },
+    {
+      'name': 'Bacterial Spot',
+      'description': 'Caused by Xanthomonas bacteria, spread by rain splash',
+      'symptoms': [
+        'Small dark water-soaked spots',
+        'Spots turn brown with yellow halos',
+        'Raised scabby spots on fruit',
+      ],
+      'severity': 0.6,
+    },
+    {
+      'name': 'Target Spot',
+      'description': 'Caused by the fungus Corynespora cassiicola',
+      'symptoms': [
+        'Brown spots with rings like a target',
+        'Spots join and leaves yellow',
+        'Sunken spots on fruit',
+      ],
+      'severity': 0.55,
+    },
+    {
+      'name': 'Tomato Mosaic Virus',
+      'description': 'A virus spread by hands, tools and seed',
+      'symptoms': [
+        'Light and dark green mottling',
+        'Curled or narrow leaves',
+        'Stunted plants and uneven ripening',
+      ],
+      'severity': 0.65,
+    },
+    {
+      'name': 'Two-Spotted Spider Mite',
+      'description': 'A tiny mite that sucks sap, worst in hot dry weather',
+      'symptoms': [
+        'Fine yellow speckles on leaves',
+        'Fine webbing under leaves',
+        'Leaves turn bronze and dry',
+      ],
+      'severity': 0.5,
+    },
   ],
   'Potato': [
     {
@@ -114,6 +154,16 @@ final Map<String, List<Map<String, dynamic>>> diseaseLibrary = {
       ],
       'severity': 0.75,
     },
+    {
+      'name': 'Early Blight',
+      'description': 'Caused by the fungus Alternaria solani',
+      'symptoms': [
+        'Brown spots with rings like a target',
+        'Yellowing around the spots',
+        'Older leaves affected first',
+      ],
+      'severity': 0.6,
+    },
   ],
   'Rice': [
     {
@@ -158,6 +208,76 @@ final Map<String, List<Map<String, dynamic>>> diseaseLibrary = {
         'Lodging of plants'
       ],
       'severity': 0.7,
+    },
+    {
+      'name': 'Bacterial Leaf Streak',
+      'description': 'Caused by Xanthomonas oryzae pv. oryzicola',
+      'symptoms': [
+        'Narrow water-soaked streaks between veins',
+        'Streaks turn yellow-brown',
+        'Tiny beads of bacterial ooze',
+      ],
+      'severity': 0.6,
+    },
+    {
+      'name': 'Bacterial Panicle Blight',
+      'description': 'Caused by Burkholderia glumae, worse in hot weather',
+      'symptoms': [
+        'Discolored, unfilled grains',
+        'Panicles stay upright',
+        'Brown patches at the grain base',
+      ],
+      'severity': 0.65,
+    },
+    {
+      'name': 'Dead Heart (Stem Borer)',
+      'description': 'Damage by stem borer caterpillars inside the stem',
+      'symptoms': [
+        'Central shoot dries and turns brown',
+        'Dry shoot pulls out easily',
+        'White empty panicles later (whitehead)',
+      ],
+      'severity': 0.7,
+    },
+    {
+      'name': 'Downy Mildew',
+      'description': 'Caused by Sclerophthora macrospora, favored by flooding',
+      'symptoms': [
+        'Stunted plants',
+        'Twisted, yellow-striped leaves',
+        'Deformed panicles',
+      ],
+      'severity': 0.5,
+    },
+    {
+      'name': 'Rice Hispa (Insect)',
+      'description': 'Damage by the hispa beetle and its larvae',
+      'symptoms': [
+        'White streaks where beetles scrape leaves',
+        'Blotches from larvae tunnelling inside',
+        'Leaves turn whitish and dry',
+      ],
+      'severity': 0.55,
+    },
+    {
+      'name': 'Leaf Scald',
+      'description': 'Caused by the fungus Microdochium oryzae',
+      'symptoms': [
+        'Lesions start at leaf tips or edges',
+        'Bands of light tan and dark brown',
+        'Leaf tips dry out',
+      ],
+      'severity': 0.5,
+    },
+    {
+      'name': 'Tungro',
+      'description': 'A virus disease spread by green leafhoppers',
+      'symptoms': [
+        'Yellow to orange leaves from the tip',
+        'Stunted plants with fewer tillers',
+        'Delayed flowering and poor grain',
+      ],
+      'severity': 0.8,
     },
   ],
   'Maize': [
@@ -237,16 +357,36 @@ final Map<String, List<Map<String, dynamic>>> diseaseLibrary = {
       ],
       'severity': 0.6,
     },
+    {
+      'name': 'Black Rot',
+      'description': 'Caused by the fungus Botryosphaeria obtusa',
+      'symptoms': [
+        'Purple spots that enlarge with brown centers ("frog-eye")',
+        'Rotting fruit with rings',
+        'Sunken cankers on branches',
+      ],
+      'severity': 0.65,
+    },
+    {
+      'name': 'Cedar Apple Rust',
+      'description': 'A rust fungus that needs juniper (cedar) trees nearby',
+      'symptoms': [
+        'Bright yellow-orange spots on leaves',
+        'Small tubes under the spots',
+        'Early leaf drop',
+      ],
+      'severity': 0.5,
+    },
   ],
   'Wheat': [
     {
-      'name': 'Wheat Rust',
-      'description': 'Caused by Puccinia species (stripe, leaf, stem rust)',
+      'name': 'Yellow Rust',
+      'description':
+          'Stripe rust, caused by Puccinia striiformis; likes cool weather',
       'symptoms': [
-        'Orange-brown pustules',
-        'Yellow stripes on leaves',
-        'Reduced grain filling',
-        'Stem weakening'
+        'Yellow pustules in stripes along the veins',
+        'Yellow powder rubs off on fingers',
+        'Reduced grain filling'
       ],
       'severity': 0.85,
     },
@@ -271,6 +411,16 @@ final Map<String, List<Map<String, dynamic>>> diseaseLibrary = {
         'Lower leaves first'
       ],
       'severity': 0.7,
+    },
+    {
+      'name': 'Brown Rust',
+      'description': 'Leaf rust, caused by Puccinia triticina',
+      'symptoms': [
+        'Scattered round orange-brown pustules',
+        'Mostly on the upper leaf surface',
+        'Leaves dry early',
+      ],
+      'severity': 0.75,
     },
   ],
   'Cucumber': [
@@ -377,6 +527,26 @@ final Map<String, List<Map<String, dynamic>>> diseaseLibrary = {
       ],
       'severity': 0.8,
     },
+    {
+      'name': 'Esca (Black Measles)',
+      'description': 'A wood disease caused by several fungi',
+      'symptoms': [
+        'Yellow or red stripes between leaf veins (tiger stripes)',
+        'Small dark spots on berries',
+        'Sudden drying of shoots',
+      ],
+      'severity': 0.7,
+    },
+    {
+      'name': 'Isariopsis Leaf Spot',
+      'description': 'Caused by the fungus Pseudocercospora vitis',
+      'symptoms': [
+        'Dark brown irregular spots',
+        'Spots with yellow edges',
+        'Early leaf drop',
+      ],
+      'severity': 0.45,
+    },
   ],
   'Citrus': [
     {
@@ -428,8 +598,9 @@ final Map<String, List<Map<String, dynamic>>> diseaseLibrary = {
       'severity': 0.95,
     },
     {
-      'name': 'Black Sigatoka',
-      'description': 'Caused by Mycosphaerella fijiensis',
+      'name': 'Sigatoka',
+      'description':
+          'Leaf spot caused by Pseudocercospora fungi (yellow and black Sigatoka)',
       'symptoms': [
         'Brown-black leaf streaks',
         'Rapid leaf death',
@@ -448,6 +619,73 @@ final Map<String, List<Map<String, dynamic>>> diseaseLibrary = {
         'No fruit production'
       ],
       'severity': 0.9,
+    },
+    {
+      'name': 'Cordana',
+      'description': 'Cordana leaf spot, caused by Neocordana musae',
+      'symptoms': [
+        'Oval pale brown spots',
+        'Dark border and yellow halo',
+        'Spots often along leaf edges',
+      ],
+      'severity': 0.4,
+    },
+    {
+      'name': 'Pestalotiopsis',
+      'description': 'Leaf spot caused by Pestalotiopsis fungi',
+      'symptoms': [
+        'Brown to grey spots',
+        'Tiny black dots inside the spots',
+        'Leaf edges dry out',
+      ],
+      'severity': 0.4,
+    },
+    {
+      'name': 'Xanthomonas Wilt',
+      'description':
+          'Banana bacterial wilt (Xanthomonas vasicola pv. musacearum), spread by insects and tools',
+      'symptoms': [
+        'Leaves yellow and wilt',
+        'Yellow ooze from cut stems',
+        'Fruit ripens early and unevenly; male bud rots',
+      ],
+      'severity': 0.95,
+    },
+  ],
+  'Peach': [
+    {
+      'name': 'Bacterial Spot',
+      'description': 'Caused by Xanthomonas arboricola pv. pruni',
+      'symptoms': [
+        'Small angular purple-brown spots',
+        'Spot centers fall out (shot holes)',
+        'Cracked, pitted fruit',
+      ],
+      'severity': 0.55,
+    },
+  ],
+  'Cherry': [
+    {
+      'name': 'Powdery Mildew',
+      'description': 'Caused by the fungus Podosphaera clandestina',
+      'symptoms': [
+        'White powdery patches on leaves',
+        'Curled young leaves',
+        'Patches on fruit',
+      ],
+      'severity': 0.45,
+    },
+  ],
+  'Strawberry': [
+    {
+      'name': 'Leaf Scorch',
+      'description': 'Caused by the fungus Diplocarpon earlianum',
+      'symptoms': [
+        'Many small purple spots',
+        'Leaves look burned between spots',
+        'Leaves dry and curl',
+      ],
+      'severity': 0.45,
     },
   ],
 };
