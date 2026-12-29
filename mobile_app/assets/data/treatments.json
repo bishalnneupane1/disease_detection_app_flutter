@@ -125,5 +125,266 @@
             "application_method": "Prune lower leaves, space plants properly",
             "source_citation": "Cornell University Extension"
         }
+    ],
+    "bacterial leaf blight": [
+        {
+            "id": "blb_1",
+            "disease_id": "bacterial_leaf_blight",
+            "name": "Balanced Nitrogen and Drainage",
+            "type": "cultural",
+            "description": "Too much nitrogen fertilizer makes the disease worse",
+            "application_method": "Split nitrogen into smaller doses and drain the field for a few days when the disease appears",
+            "precautions": [
+                "Do not let water flow from infected fields into healthy ones"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        },
+        {
+            "id": "blb_2",
+            "disease_id": "bacterial_leaf_blight",
+            "name": "Resistant Varieties and Clean Seed",
+            "type": "cultural",
+            "description": "Grow a resistant variety recommended for your area",
+            "application_method": "Use clean seed and remove stubble and weeds that carry the bacteria",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        }
+    ],
+    "brown spot": [
+        {
+            "id": "bs_1",
+            "disease_id": "brown_spot",
+            "name": "Balanced Fertilizer",
+            "type": "cultural",
+            "description": "Brown spot is common in poor soils that lack nutrients, especially potassium",
+            "application_method": "Test the soil and apply balanced fertilizer, including potassium",
+            "precautions": [
+                "Keep the field from drying out at critical stages"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        },
+        {
+            "id": "bs_2",
+            "disease_id": "brown_spot",
+            "name": "Clean Seed",
+            "type": "cultural",
+            "description": "The fungus is carried on seed",
+            "application_method": "Use certified or clean, healthy seed",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        }
+    ],
+    "tungro": [
+        {
+            "id": "tg_1",
+            "disease_id": "tungro",
+            "name": "Control Green Leafhoppers",
+            "type": "cultural",
+            "description": "Tungro virus is spread by green leafhoppers",
+            "application_method": "Plant at the same time as neighbours and avoid overlapping crops so leafhoppers cannot move between fields",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        },
+        {
+            "id": "tg_2",
+            "disease_id": "tungro",
+            "name": "Remove Infected Plants and Stubble",
+            "type": "cultural",
+            "description": "Infected plants and stubble keep the virus going",
+            "application_method": "Pull out infected plants early and plough stubble in after harvest. Grow a resistant variety next season",
+            "precautions": [
+                "The virus cannot be cured once a plant is infected"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        }
+    ],
+    "dead heart (stem borer)": [
+        {
+            "id": "sb_1",
+            "disease_id": "stem_borer",
+            "name": "Field Hygiene",
+            "type": "cultural",
+            "description": "Stem borer caterpillars survive in stubble",
+            "application_method": "Cut plants close to the ground at harvest and plough stubble in. Collect and destroy egg masses on leaves",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        },
+        {
+            "id": "sb_2",
+            "disease_id": "stem_borer",
+            "name": "Synchronized Planting",
+            "type": "cultural",
+            "description": "Planting at the same time as neighbours breaks the borer life cycle",
+            "application_method": "Plant within a few weeks of nearby farms",
+            "precautions": [
+                "Protect spiders and other natural enemies by avoiding needless sprays"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        }
+    ],
+    "rice hispa (insect)": [
+        {
+            "id": "rh_1",
+            "disease_id": "rice_hispa",
+            "name": "Clip Leaf Tips",
+            "type": "cultural",
+            "description": "Hispa eggs and larvae sit in the leaf tips",
+            "application_method": "Cut and destroy the leaf tips of seedlings before transplanting",
+            "precautions": [
+                "Avoid too much nitrogen, which attracts the beetle"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        },
+        {
+            "id": "rh_2",
+            "disease_id": "rice_hispa",
+            "name": "Catch the Beetles",
+            "type": "cultural",
+            "description": "Adult beetles can be collected",
+            "application_method": "Sweep the crop with a hand net and destroy the beetles",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "IRRI Rice Knowledge Bank"
+        }
+    ],
+    "yellow rust": [
+        {
+            "id": "yr_1",
+            "disease_id": "yellow_rust",
+            "name": "Resistant Varieties",
+            "type": "cultural",
+            "description": "Resistant varieties are the best protection against yellow rust",
+            "application_method": "Grow a rust resistant variety recommended for your area",
+            "precautions": [
+                "Rust races change, so ask which varieties still resist locally"
+            ],
+            "source_citation": "CIMMYT Wheat Disease Guide"
+        },
+        {
+            "id": "yr_2",
+            "disease_id": "yellow_rust",
+            "name": "Timely Sowing and Field Checks",
+            "type": "cultural",
+            "description": "Late sown wheat is more exposed to rust",
+            "application_method": "Sow on time, remove volunteer wheat and check the leaves each week in cool weather",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "CIMMYT Wheat Disease Guide"
+        }
+    ],
+    "brown rust": [
+        {
+            "id": "br_1",
+            "disease_id": "brown_rust",
+            "name": "Resistant Varieties",
+            "type": "cultural",
+            "description": "Resistant varieties are the best protection against brown rust",
+            "application_method": "Grow a rust resistant variety recommended for your area",
+            "precautions": [
+                "Rust races change, so ask which varieties still resist locally"
+            ],
+            "source_citation": "CIMMYT Wheat Disease Guide"
+        },
+        {
+            "id": "br_2",
+            "disease_id": "brown_rust",
+            "name": "Remove Volunteer Wheat",
+            "type": "cultural",
+            "description": "Self-sown wheat between seasons keeps the rust alive",
+            "application_method": "Remove volunteer wheat and sow on time",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "CIMMYT Wheat Disease Guide"
+        }
+    ],
+    "septoria leaf blotch": [
+        {
+            "id": "sp_1",
+            "disease_id": "septoria",
+            "name": "Crop Rotation and Residue",
+            "type": "cultural",
+            "description": "The fungus survives on wheat stubble",
+            "application_method": "Rotate wheat with other crops and bury or remove infected residue",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "CIMMYT Wheat Disease Guide"
+        },
+        {
+            "id": "sp_2",
+            "disease_id": "septoria",
+            "name": "Resistant Varieties",
+            "type": "cultural",
+            "description": "Some varieties resist Septoria",
+            "application_method": "Grow a resistant variety and avoid very early sowing",
+            "precautions": [
+                "Wet weather spreads the disease by rain splash"
+            ],
+            "source_citation": "CIMMYT Wheat Disease Guide"
+        }
+    ],
+    "sigatoka": [
+        {
+            "id": "sg_1",
+            "disease_id": "sigatoka",
+            "name": "Remove Infected Leaves",
+            "type": "cultural",
+            "description": "Removing spotted leaves cuts the spores that spread the disease",
+            "application_method": "Cut off badly spotted leaves or leaf parts and leave them face down on the ground",
+            "precautions": [
+                "Keep cut leaves away from healthy plants"
+            ],
+            "source_citation": "ProMusa and IITA banana disease factsheets"
+        },
+        {
+            "id": "sg_2",
+            "disease_id": "sigatoka",
+            "name": "Drainage and Spacing",
+            "type": "cultural",
+            "description": "Wet, crowded plantations favour Sigatoka",
+            "application_method": "Improve drainage, control weeds and keep enough space between plants",
+            "precautions": [
+                "Ask your local agricultural office before using any chemical"
+            ],
+            "source_citation": "ProMusa and IITA banana disease factsheets"
+        }
+    ],
+    "xanthomonas wilt": [
+        {
+            "id": "xw_1",
+            "disease_id": "xanthomonas_wilt",
+            "name": "Remove the Male Bud",
+            "type": "cultural",
+            "description": "Insects carry the bacteria to the male flower",
+            "application_method": "Break off the male bud with a forked stick once the last fruit hand has formed",
+            "precautions": [
+                "Do not use a knife for this"
+            ],
+            "source_citation": "ProMusa and IITA banana disease factsheets"
+        },
+        {
+            "id": "xw_2",
+            "disease_id": "xanthomonas_wilt",
+            "name": "Uproot Infected Plants and Clean Tools",
+            "type": "cultural",
+            "description": "There is no cure for an infected plant",
+            "application_method": "Uproot and destroy infected plants. Disinfect tools between plants, for example by heating them in fire",
+            "precautions": [
+                "Do not move planting material from infected farms",
+                "Report the disease to your local agricultural office"
+            ],
+            "source_citation": "ProMusa and IITA banana disease factsheets"
+        }
     ]
 }
