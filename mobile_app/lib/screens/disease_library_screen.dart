@@ -159,6 +159,9 @@ class _DiseaseLibraryScreenState extends State<DiseaseLibraryScreen> {
       'Grape': '🍇',
       'Citrus': '🍊',
       'Banana': '🍌',
+      'Peach': '🍑',
+      'Cherry': '🍒',
+      'Strawberry': '🍓',
     };
     return Text(icons[crop] ?? '🌱', style: const TextStyle(fontSize: 20));
   }
