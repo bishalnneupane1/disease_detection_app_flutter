@@ -14,13 +14,13 @@ Tested on an Android 16 emulator with a release build. iOS has not been tested.
 | Disease diagnosis | Works offline for 12 crops. See the accuracy table below |
 | Crop auto-detect | Works, but choosing the crop yourself is more accurate |
 | Diagnosis history and statistics | Work offline, stored on the phone |
-| Disease library | 39 entries across 11 crops, searchable |
-| Treatment recommendations | Specific advice for 7 diseases, general advice for the rest |
+| Disease library | 62 entries across 14 crops, searchable. Covers every disease the model can name |
+| Treatment recommendations | Specific advice for 17 diseases, including the main rice, wheat and banana diseases. General advice for the rest |
 | Weather and disease risk | Needs internet. Shows the last saved forecast when offline |
 | Disease heatmap | Maps your own GPS-tagged scans. The map needs internet |
 | Spoken results | Nepali, falling back to a Hindi or English voice. Offline, the voice must be installed on the phone |
 | Confirm or correct a diagnosis | Saved on the phone. Uploaded only if the app is built with a backend address |
-| Share a result | Not implemented |
+| Share a result | Sends the result and photo through any app on the phone, with a caution. The location is not shared |
 
 ## How accurate it is
 
@@ -124,7 +124,7 @@ cd ml_training && python -m pytest
 
 ## Treatment sources
 
-Each treatment names a source, such as FAO, USDA, IRRI, CIMMYT, AVRDC, Cornell University Extension or Nepal's Ministry of Agriculture and Livestock Development (MoALD). The entries do not link to specific documents yet, so check any dosage with a local agricultural office before using it.
+Each treatment names a source, such as FAO, USDA, IRRI, CIMMYT, AVRDC, Cornell University Extension, ProMusa and IITA, or Nepal's Ministry of Agriculture and Livestock Development (MoALD). The entries do not link to specific documents yet, so check any dosage with a local agricultural office before using it.
 
 ## Planned work
 
