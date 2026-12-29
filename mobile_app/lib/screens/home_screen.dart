@@ -13,6 +13,7 @@ import 'history_screen.dart';
 import 'disease_library_screen.dart';
 import 'contribute_screen.dart';
 import 'heatmap_screen.dart';
+import 'result_screen.dart';
 import 'weather_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -333,6 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       child: ListTile(
+        onTap: () => _navigateTo(ResultScreen(diagnosis: diagnosis)),
         contentPadding: const EdgeInsets.all(12),
         leading: ClipRRect(
           borderRadius: BorderRadius.circular(8),
