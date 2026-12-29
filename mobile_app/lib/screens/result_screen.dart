@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../config/app_config.dart';
 import '../config/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/widgets.dart';
+import '../services/share_message.dart';
 import '../services/voice_service.dart';
 
 class ResultScreen extends StatefulWidget {
@@ -640,11 +642,22 @@ class _ResultScreenState extends State<ResultScreen> {
     }
   }
 
-  void _shareResult() {
-    // TODO: Implement sharing functionality
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Sharing coming soon!')),
-    );
+  Future<void> _shareResult() async {
+    final photo = widget.diagnosis.imagePath;
+    try {
+      await SharePlus.instance.share(ShareParams(
+        text: shareMessage(widget.diagnosis),
+        files: photo.isNotEmpty && File(photo).existsSync()
+            ? [XFile(photo)]
+            : null,
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Sharing is not available on this phone.')),
+      );
+    }
   }
 
   String _formatTime(DateTime time) {
