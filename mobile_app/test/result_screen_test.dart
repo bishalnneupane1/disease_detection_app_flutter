@@ -2,6 +2,7 @@ import 'package:crop_disease_detector/models/models.dart';
 import 'package:crop_disease_detector/providers/app_state.dart';
 import 'package:crop_disease_detector/screens/result_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -66,5 +67,22 @@ void main() {
     expect(find.textContaining('%'), findsNothing);
     expect(find.textContaining('Take another photo'), findsOneWidget);
     expect(find.text('Treatment Recommendations'), findsNothing);
+  });
+
+  testWidgets('the share button sends the result text', (tester) async {
+    MethodCall? sent;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/share'),
+      (call) async {
+        sent = call;
+        return 'dev.fluttercommunity.plus/share/unavailable';
+      },
+    );
+    await show(tester, result('Rice Blast', crop: 'Rice'));
+    await tester.tap(find.byIcon(Icons.share));
+    await tester.pump();
+    expect(sent?.method, 'share');
+    expect(sent?.arguments['text'], contains('Result: Rice Blast'));
+    expect(find.textContaining('coming soon'), findsNothing);
   });
 }
